@@ -9,6 +9,97 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const dir = path.join(process.env.TEMP, process.env.STRIATUM_QA_PROFILE || "striatum-traces-qa");
 const app = pathToFileURL(path.join(__dirname, "index.html")).href;
 
+async function performanceCheck(run, size, shot) {
+  const info = await run(`(async()=>{
+    $("performanceButton").click();
+    await Acceleration.ensure();
+    await $("perfRun").onclick();
+    return Acceleration.state;
+  })()`);
+  console.log("Auto timings (ms)", info.times, info.failures);
+  if (process.env.REQUIRE_GPU) assert.ok(info.times.gpu && !info.failures.gpu);
+  if (process.env.CHECK_WORKERS) assert.ok(info.times.workers && !info.failures.workers);
+  for (const workload of ["live", "sweep"]) {
+    assert.equal(info.times[info[workload]][workload], Math.min(...Object.values(info.times).map(x => x[workload])));
+  }
+  assert.equal(await run(`!$("perfOutput").hidden && $("perfGain").textContent.includes("AMPA")`), true);
+  await shot("performance");
+  for (const width of [320, 375, 690, 921, 1440]) {
+    await size(width, 860);
+    assert.equal(await run(`[...all("#perfPanel article,#perfPanel .modal-head,#perfModes,#perfTable,.perf-vitals,header")]
+      .every(e=>e.scrollWidth<=e.clientWidth+2)`), true, `Performance overflow: ${width}`);
+  }
+  for (const key of ["workers", "gpu", "cpu"]) {
+    if (!info.times[key]) continue;
+    const result = await run(`(async()=>{
+      const before=sim.time;
+      document.querySelector('[data-compute="${key}"]').click();
+      await $("perfRun").onclick();
+      if (before!==sim.time) throw Error("Sweep advanced a paused circuit");
+      const completed=Acceleration.state.completed;
+      if (!running) toggle();
+      const until=performance.now()+4000;
+      while (sim.time<before+60 && performance.now()<until) await new Promise(ok=>setTimeout(ok,50));
+      toggle();
+      return [Acceleration.state.live,Acceleration.state.completed-completed,sim.time-before,
+        recording[sim.time%capacity].time_ms===sim.time && !Acceleration.waiting(), $("perfResult").textContent];
+    })()`);
+    console.log("Playback test", result);
+    assert.equal(result[0], key);
+    assert.equal(result[1] > 0, key !== "cpu");
+    assert.ok(result[2] >= 60 && result[3]);
+  }
+  await run(`$("closePerf").click()`);
+  if (process.env.CHECK_WORKERS) {
+    const suite = await run(`(async()=>{
+      await Acceleration.mode("workers");
+      const start=sim.time;
+      TrialPanel.open(true);
+      const until=performance.now()+180000;
+      while (!$("trialProgress").hidden && performance.now()<until) await new Promise(ok=>setTimeout(ok,100));
+      const save=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
+      let blob;
+      try {
+        URL.createObjectURL=b=>{blob=b;return "blob:qa"};
+        HTMLAnchorElement.prototype.click=()=>{};
+        $("saveTrials").click();
+        return [sim.time===start,$("trialStatus").textContent,await blob.text()];
+      }finally{
+        URL.createObjectURL=save;HTMLAnchorElement.prototype.click=click;$("close").click();
+      }
+    })()`);
+    assert.ok(suite[0] && suite[1].includes("CPU workers"), suite[1]);
+    const expected = fs.readFileSync(path.join(__dirname, "Feb27n-paired.csv"), "utf8").trim().split(/\r?\n/);
+    const rows = suite[2].trim().split(/\r?\n/);
+    assert.equal(rows.length, expected.length);
+    let max = 0;
+    // Node's bundled export and Edge can differ by a few ulps, unlike
+    // the exact same-engine worker preflight. Check every label and time.
+    rows.forEach((row, i) => {
+      if (row === expected[i]) return;
+      const a = row.split(","), b = expected[i].split(",");
+      assert.deepEqual(a.slice(0, -2), b.slice(0, -2));
+      for (const j of [-1, -2]) {
+        assert.ok(a.at(j).length > 0);
+        max = Math.max(max, Math.abs(+a.at(j) - b.at(j)) / Math.max(1, Math.abs(b.at(j))));
+      }
+    });
+    assert.ok(max < 1e-12, `Worker export error ${max}`);
+    console.log("All six worker protocols matched the reference CSV; max scaled difference", max);
+  }
+  assert.equal(await run(`(async()=>{
+    const original=SpineGPU.open;
+    Acceleration.reset();
+    try {
+      SpineGPU.open=async()=>({name:"invalid test device",close(){},async run(job){
+        const result=MolecularBatch.solve(job);result[4]=NaN;return {result,ms:0};
+      }});
+      await Acceleration.mode("gpu");
+      return !!Acceleration.state.failures.gpu && Acceleration.state.sweep==="cpu" && Acceleration.state.live==="cpu";
+    }finally{SpineGPU.open=original;Acceleration.reset();await Acceleration.mode("cpu")}
+  })()`), true);
+}
+
 async function check() {
   const port = Number(fs.readFileSync(path.join(dir, "DevToolsActivePort"), "utf8").split(/\s+/)[0]);
   const root = `http://127.0.0.1:${port}`;
@@ -48,19 +139,65 @@ async function check() {
     await send("Log.enable");
     await size(1440, 920);
     errors.length = 0; // Ignore errors from the page that predates this test run.
+    if (tab.url !== app) await run(`history.replaceState(null, "", location.pathname)`);
     await send("Page.reload", { ignoreCache: true });
     await wait(1250);
     assert.deepEqual(errors, []);
     assert.equal(await run("if(running) toggle(); sim.c.nodes.length"), 112);
     await shot("msn");
+    assert.deepEqual(await run(`$("openCircuit").click();[page,sim.c.sample,sim.p.type,sim.snc.nodes.length]`),
+      ["circuit", "msn", "D1", 150]);
+    assert.equal(await run(`(async()=>{
+      const t=sim.time;
+      await $("pairCue").onclick();
+      const r=recording[sim.time%capacity];
+      return sim.time===t+1600 && !$("pairOutcome").hidden && r.pair_ms===1600 &&
+        r.anchored_AMPA_pct>r.reference_AMPA_pct && r.head_um>r.reference_head_um &&
+        $("pairOutcome").textContent.includes("#"+r.spine_id);
+    })()`), true);
+    await shot("circuit-pair");
+    assert.equal(await run(`(async()=>{
+      const saveURL=URL.createObjectURL, click=HTMLAnchorElement.prototype.click;
+      let blob;
+      try {
+        URL.createObjectURL=b=>{blob=b;return "blob:qa"};
+        HTMLAnchorElement.prototype.click=()=>{};
+        exportCSV();
+        const [head,...data]=(await blob.text()).split("\\r\\n\\r\\n")[0].split("\\r\\n");
+        const keys=head.split(","), j=keys.indexOf("reference_DA_nM");
+        return j>=0 && keys.includes("SNc_axon_mV") && keys.includes("F_actin") &&
+          data.every(r=>r.split(",").length===keys.length && !/undefined|Infinity|NaN/.test(r)) &&
+          data.filter(r=>r.split(",")[j]!=="").length===1600;
+      } finally { URL.createObjectURL=saveURL; HTMLAnchorElement.prototype.click=click; }
+    })()`), true);
+    await performanceCheck(run, size, shot);
+    await run(`$("linkSwitch").click();$("circuitSite").selectedIndex=0;$("circuitSite").onchange();$("testContact").click()`);
+    assert.equal(await run(`!sim.p.connected && map.contact===+$("circuitSite").value && plot==="contact"`), true);
+    await run(`for(const b of all("#circuitPlots button"))b.click();
+      for(const d of all("#circuit details"))d.open=true`);
+    for (const width of [320, 375, 690, 981, 1120, 1440]) {
+      await size(width, 830);
+      const issues = await run(`(()=>{render();return [...all("#circuit,#projection,#molecularStrip,.inspector,.plot-head,#circuitPlots,.keys")].filter(
+        e=>e.scrollWidth>e.clientWidth+2).map(e=>[e.id||e.className,e.scrollWidth-e.clientWidth])})()`);
+      assert.deepEqual(issues, [], `Circuit at ${width}px: ${JSON.stringify(issues)}`);
+      if (width === 375) await shot("circuit-phone");
+    }
+    await size(1440, 920);
+    assert.equal(await run(`document.querySelector('[data-type=D2]').click();tab("systems");chooseProbe(0);
+      tab("circuit");switchWorkspace("loops");switchWorkspace("cell");
+      sim.p.type==="D2" && sim.snc!==null && sim.c.nodes[map.probe].depth>0 && plot==="pairV"`), true);
+    await run(`$("reset").click()`);
+    assert.deepEqual(errors, []);
+    console.log("SNc pair, contact, export and circuit layouts passed");
     const coords = await run(`(()=>{const r=$("neuron").getBoundingClientRect(),[x,y]=view.reconstruction.sections[15].site;
       return {x:r.left+x,y:r.top+y}})()`);
     for (const type of ["mousePressed", "mouseReleased"]) {
       await send("Input.dispatchMouseEvent", { type, ...coords, button: "left", clickCount: 1 });
     }
     assert.notEqual(await run("map.probe"), 7);
-    await send("Input.dispatchMouseEvent", { type: "mousePressed", ...coords, button: "left", clickCount: 1 });
-    await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...coords, x: coords.x + 60, buttons: 1 });
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", ...coords, button: "left", buttons: 1, clickCount: 1 });
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...coords, x: coords.x + 60, button: "left", buttons: 1 });
+    await run("new Promise(resolve => requestAnimationFrame(() => resolve(true)))");
     await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...coords, x: coords.x + 60, button: "left" });
     assert.notEqual(await run("view.reconstruction.yaw"), -0.2);
     assert.equal(await run(`$("orient").click();chooseProbe(7);$("compareSites").click();capture.split.length`), 2000);

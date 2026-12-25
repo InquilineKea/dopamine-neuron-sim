@@ -2,7 +2,7 @@
 
 // Organelles are tracked separately. Substrate and redox pools are mixed
 // within each cable section, not across the cell or the incoming DA terminal.
-const CellSystems = (() => {
+function makeCellSystems() {
   const sat = (v, k) => v / (v + k);
   const clamp = v => Math.max(0, Math.min(1, v));
   const genes = ["gria1", "dlg4", "arc", "atp1a3"];
@@ -184,5 +184,6 @@ const CellSystems = (() => {
   }
 
   return { initialize, advance, genes };
-})();
+}
+const CellSystems = makeCellSystems();
 if (typeof module !== "undefined") module.exports = CellSystems;

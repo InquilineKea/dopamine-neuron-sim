@@ -78,7 +78,9 @@ function proteinPlot(key) {
 }
 function useLoopPlots(on) {
   const systems = !on && workspace === "cell" && page === "systems";
-  $("plots").hidden = on || systems;
+  const circuit = !on && workspace === "cell" && page === "circuit";
+  $("plots").hidden = on || systems || circuit;
+  $("circuitPlots").hidden = !circuit;
   $("cellPlots").hidden = !systems;
   $("loopPlots").hidden = !on;
 }
@@ -109,7 +111,8 @@ function switchWorkspace(mode, key) {
     feedback.select(key || feedback.mode);
     selectPlot(feedback.mode);
   }
-  if (mode === "cell" && page === "systems") Instruments.display();
+  if (mode === "cell" && page === "circuit") selectPlot("pairV");
+  else if (mode === "cell" && page === "systems") Instruments.display();
   else if (mode === "cell" && !document.querySelector(`#plots [data-plot="${plot}"]`)) {
     selectPlot(page === "proteins" ? "da" : "voltage");
   }
@@ -160,7 +163,7 @@ function controls(parent, rows, prefix = "param") {
       sim.flux = M.rates(sim.t, sim.p, M.terminalHz(sim));
       sim.m = M.membrane(sim.p, sim.s);
       $("preset").value = "custom";
-      if (["th", "auto", "injury", "translation", "nak", "serca"].includes(key)) updateParams();
+      if (["th", "auto", "injury", "translation", "nak", "serca", "camk", "psd95", "bdnf"].includes(key)) updateParams();
       else update();
       render();
     };
@@ -308,6 +311,7 @@ function meters() {
   $("cellATP").textContent = Math.round(100 * c.atp);
   $("count").textContent = count(c.sample ? c.counts.reduce((a, b) => a + b, 0) : p.stubby + p.mushroom);
   if (page === "systems") return Instruments.read();
+  if (page === "circuit") return CircuitPanel.read();
   if (!$("terminalMap").hidden) loadingMeters();
   if (page === "inputs") {
     if (!capture) Instruments.sync();
@@ -355,11 +359,23 @@ const capacity = 10000;
 const recording = new Array(capacity);
 let localV;
 let length = 0;
-function advance(ms, protocol = null, bias = sim.p.current, background = true) {
+function advance(ms, protocol = null, bias = sim.p.current, background = true, playback = false) {
+  if (!playback) Acceleration.flush();
+  const parallel = playback && sim.snc && Acceleration.state.live !== "cpu";
   for (let i = 0; i < ms; i++) {
     if (protocol && i === 40 && protocol.kind !== "soma") M.volley(sim, map.probe, protocol.kind === "all");
     const current = !protocol ? bias : protocol.kind === "soma" && i >= 40 && i < 50 ? 950 : 0;
-    const peak = M.tick(sim, !protocol && background, current, protocol?.sample);
+    const peak = M.tick(sim, !protocol && background, current, protocol?.sample,
+      parallel ? Acceleration.dispatch : null);
+    if (parallel && Acceleration.waiting()) {
+      Acceleration.onCommit(() => record(peak, current, protocol));
+      return i + 1;
+    }
+    record(peak, current, protocol);
+  }
+  return ms;
+}
+function record(peak, current, protocol) {
     const { time, t, c, m, spikes, s, p } = sim;
     const fill = M.filling(t);
     const index = time % capacity;
@@ -408,12 +424,17 @@ function advance(ms, protocol = null, bias = sim.p.current, background = true) {
       reduced_au: t.reduced, formation_au_s: sim.flux.autoxidize, reduction_au_s: sim.flux.reduce,
       D2_feedback: t.feedback, terminal_PKA: t.prePKA, Ser40: t.ser40, TH_available: M.thAvailable(t, p),
       synthesis_au_s: sim.flux.synthesis, ROS: t.ros, ATP: t.atp, AMPK: t.ampk,
-      NRF2: t.nrf2, PGC1a: t.pgc, TFAM: t.tfam, PSD95: p.psd95, AMPA_retention: m.ampaRetention
+      NRF2: t.nrf2, PGC1a: t.pgc, TFAM: t.tfam, PSD95: p.psd95, AMPA_retention: m.ampaRetention,
+      ...(sim.snc ? CircuitPanel.sample(sim.snc, probe, site, p) : {})
     };
     length = Math.min(capacity, length + 1);
-  }
 }
 const traces = {
+  pairV: [["SNc_soma_mV", "SNc", "gold"], ["SNc_axon_mV", "Distal axon", "purple", true], ["soma_mV", "MSN", "cyan"]],
+  pairDA: [["extracellular_nM", "Dopamine", "gold"], ["reference_DA_nM", "Pair: no step", "muted", true]],
+  trafficking: [["anchored_AMPA_pct", "PSD AMPA", "cyan"], ["reference_AMPA_pct", "Pair: no step", "gold", true]],
+  actin: [["F_actin", "F-actin", "green"], ["spine_CaMKII", "CaMKII", "cyan"], ["cofilin", "Cofilin", "gold"]],
+  gates: [["probe_Na_nS", "NaV", "gold"], ["probe_Kv4_nS", "Kv4", "purple"], ["probe_Ca_nS", "CaV", "cyan"]],
   redox: [["quinone_au", "Quinones", "gold"], ["reduced_au", "Reduced products", "cyan"]],
   thLoop: [["D2_feedback", "D2 auto", "gold"], ["terminal_PKA", "Pre-PKA", "purple"], ["Ser40", "pSer40", "cyan"]],
   energy: [["ATP", "ATP", "gold"], ["ROS", "ROS", "purple"], ["TFAM", "TFAM", "cyan"]],
@@ -429,6 +450,7 @@ const traces = {
 };
 const units = { voltage: "mV", da: "nM", stores: "%", psp: "pA", signal: "rel.", redox: "au", thLoop: "rel.", energy: "rel." };
 Object.assign(units, { contact: "mV", metabolic: "rel.", gene: "rel.", outside: "rel." });
+Object.assign(units, { pairV: "mV", pairDA: "nM", trafficking: "%", actin: "rel.", gates: "nS" });
 let hover = null;
 function selectPlot(key) {
   if (key !== "voltage") endCapture();
@@ -455,9 +477,12 @@ function graph() {
   g.setTransform(ratio, 0, 0, ratio, 0, 0);
   g.clearRect(0, 0, w, h);
   const span = capture ? capture.samples.length : Number($("window").value);
-  const end = capture ? span - 1 : sim.time;
-  const matches = row => workspace !== "cell" || page !== "systems" || plot === "voltage" ||
-    (row.probe === sim.c.nodes[map.probe].name && (plot !== "contact" || row.spine_id === sim.c.sites[map.contact]?.id));
+  const end = capture ? span - 1 : sim.time - Number(Acceleration.waiting());
+  const local = ["contact", "trafficking", "actin"].includes(plot);
+  const filter = workspace === "cell" && ((page === "systems" && plot !== "voltage") ||
+    (page === "circuit" && (local || plot === "gates")));
+  const matches = row => !filter || (row?.probe === sim.c.nodes[map.probe].name &&
+    (!local || row.spine_id === sim.c.sites[map.contact]?.id));
   const read = capture ? (t, key) => key === "split" ? capture.split[t] : capture.samples[t][key] :
     plot === "voltage" ? (t, key) => localV[key][t % capacity] : (t, key) => recording[t % capacity][key];
   const duration = capture ? span : Math.min(span, length);
@@ -465,14 +490,14 @@ function graph() {
   const left = w < 550 ? 48 : 59, top = 10, width = w - left - 15, height = h - 30;
   const rows = traces[plot];
   let lo = units[plot] === "mV" ? -100 : plot === "psp" ? -400 : 0;
-  let hi = { voltage: 60, contact: 60, da: 50, stores: 100, psp: 800, redox: 3 }[plot] || 1;
+  let hi = { voltage: 60, pairV: 60, contact: 60, da: 50, pairDA: 50, trafficking: 100, stores: 100, psp: 800, redox: 3 }[plot] || 1;
   if (capture?.split) {
     const both = capture.samples.map(row => row[0]).concat(capture.split);
     lo = Math.floor(Math.min(...both) / 5) * 5 - 5;
     hi = Math.ceil(Math.max(...both) / 5) * 5 + 5;
   }
   if (plot !== "voltage" && plot !== "stores") {
-    for (let t = start; t <= sim.time; t++) {
+    for (let t = start; t <= end; t++) {
       const sample = recording[t % capacity];
       if (!matches(sample)) continue;
       for (const [key] of rows) {
@@ -515,7 +540,7 @@ function graph() {
     let gap = true;
     for (let t = start; t <= end; t++) {
       const row = recording[t % capacity];
-      if (!matches(row)) {
+      if (!matches(row) || !Number.isFinite(read(t, key))) {
         gap = true; continue;
       }
       if (gap) g.moveTo(x(t), y(read(t, key)));
@@ -537,7 +562,7 @@ function graph() {
     if (!matches(recording[t % capacity])) { tip.hidden = true; return; }
     line(x(t), 0, x(t), height + top, "#a6bdd2aa");
     tip.textContent = `${capture ? (t + 1) / 10 : t} ms\n` + rows.map(([key, name]) =>
-      `${name}: ${format(read(t, key), units[plot] === "rel." ? 3 : 1)} ${units[plot]}`).join("\n");
+      Number.isFinite(read(t, key)) ? `${name}: ${format(read(t, key), units[plot] === "rel." ? 3 : 1)} ${units[plot]}` : `${name}: --`).join("\n");
     tip.style.top = "3px";
     tip.style.left = `${Math.max(0, Math.min(w - tip.offsetWidth, hover + 12))}px`;
   }
@@ -545,6 +570,10 @@ function graph() {
 
 function drawScene() {
   if (workspace !== "cell") return;
+  if (page === "circuit") {
+    view.dirty = false;
+    return CircuitPanel.draw();
+  }
   if ($("terminalMap").hidden) view.draw(capture ? capture.frame : sim);
   else {
     terminalView.draw(sim);
@@ -563,6 +592,7 @@ function updateParams() {
   $("cue").value = sim.p.cue;
 }
 function load(type, preset, sample = $("sample").value) {
+  Acceleration.flush();
   endCapture();
   const l3 = sample === "l3";
   const p = M.defaults(l3 ? "D1" : type, sample);
@@ -572,6 +602,13 @@ function load(type, preset, sample = $("sample").value) {
   if (preset === "low") Object.assign(p, { tonic: 0.5, th: 0.15, snare: 0.2 });
   sim = M.create(p);
   if (preset === "low") M.condition(sim, 180);
+  if (!sim.snc && page === "circuit") page = "inputs";
+  CircuitPanel.reset();
+  $("openCircuit").querySelector("span").textContent = sim.snc ? "View circuit" : "Start circuit";
+  $("param-tonic").closest("label").hidden = !!sim.snc;
+  $("condition").hidden = !!sim.snc;
+  all('[data-fire="burst"]').forEach(b => b.title = sim.snc ? "SNc soma +300 pA for 280 ms" : "Add 28 Hz of terminal drive for 280 ms");
+  all('[data-fire="dip"]').forEach(b => b.title = sim.snc ? "SNc soma -180 pA for 600 ms" : "Pause DA firing for 600 ms");
   $("sample").value = sample;
   $("pathways").hidden = l3;
   $("param-persistent").closest("label").hidden = $("param-adaptation").closest("label").hidden = !l3;
@@ -593,6 +630,10 @@ function load(type, preset, sample = $("sample").value) {
     for (const x of sim.c.nodes) picker.add(new Option(x.name, x.id));
   }
   Instruments.sync(true);
+  if (sim.snc) {
+    map.contact = sim.c.nodes[map.probe].sites.find(i => sim.c.sites[i].type === 1) ?? map.contact;
+    $("singleSpine").value = map.contact;
+  }
   localV = sim.c.nodes.map(() => new Float32Array(capacity));
   length = 0;
   advance(sample ? 200 : 2000);
@@ -604,8 +645,11 @@ function load(type, preset, sample = $("sample").value) {
   updateParams();
   tab(page);
   chooseProbe(map.probe);
+  if (sim.snc) Acceleration.ensure();
 }
 function showScene(mode) {
+  $("projection").hidden = mode !== "circuit";
+  $("scene").classList.toggle("coupled", mode === "circuit");
   const terminal = mode === "vesicles" || mode === "proteins";
   const on = mode === "spines";
   $("scene").classList.toggle("spatial", !terminal && !on);
@@ -631,6 +675,11 @@ function showScene(mode) {
 }
 function tab(key) {
   endCapture();
+  if (key === "circuit" && !sim.snc) {
+    page = "circuit";
+    load(sim.p.type === "D2" ? "D2" : "D1", "balanced", "circuit");
+    return;
+  }
   map.inside = false;
   page = key;
   map.system = null;
@@ -641,6 +690,11 @@ function tab(key) {
   });
   document.querySelector(".scroll").scrollTop = 0;
   showScene(key);
+  if (key === "circuit") {
+    if (!sim.c.nodes[map.probe].depth) chooseProbe(7);
+    selectPlot("pairV");
+    return meters();
+  }
   if (key === "systems") return Instruments.display();
   selectPlot(({ inputs: "voltage", vesicles: "stores", proteins: "da", signals: "signal", spines: "voltage" })[key]);
   meters();
@@ -676,6 +730,7 @@ function compare() {
   modal("results", "VMAT2 comparison");
 }
 function toggle() {
+  Acceleration.flush();
   endCapture();
   running = !running;
   document.body.classList.toggle("paused", !running);
@@ -683,6 +738,7 @@ function toggle() {
   if (workspace === "loops") render();
 }
 function modal(id, title) {
+  Acceleration.flush();
   $("trialPanel").hidden = id !== "trialPanel";
   $("results").hidden = id !== "results";
   $("guide").hidden = id !== "guide";
@@ -755,6 +811,7 @@ function assay() {
 }
 
 function exportCSV() {
+  Acceleration.flush();
   if (!length) return notice("Run the simulation to record new samples.");
   const keys = Object.keys(recording[sim.time % capacity]);
   const rows = [keys.join(",")];
@@ -876,6 +933,8 @@ function captureResponse(kind) {
   if (window.innerWidth <= 980) $("scene").scrollIntoView({ block: "start" });
 }
 Instruments.initialize();
+CircuitPanel.initialize();
+PerformancePanel.initialize();
 setLayer("v");
 $("probeSite").onchange = () => {
   if (map.inside && Number($("probeSite").value)) {
@@ -902,20 +961,39 @@ function manualStep(ms) {
   advance(ms);
   render();
 }
-async function runBatch(ms) {
+async function runBatch(ms, step = null) {
   if (!sim.c.sample) return manualStep(ms);
   endCapture();
   if (running) toggle();
   $("results").innerHTML = "<p id='batchStatus'>Advancing the live neuron...</p><progress id='batchProgress' max='1' value='0'></progress><p>Close to stop at the current time.</p>";
-  modal("results", "Run experiment");
-  for (let t = 0; t < ms && $("modal").open && $("batchProgress"); t += 40) {
-    advance(Math.min(40, ms - t));
-    $("batchProgress").value = Math.min(ms, t + 40) / ms;
-    $("batchStatus").textContent = `${Math.min(ms, t + 40)} / ${ms} ms`;
+  modal("results", step ? "Comparing matched circuits" : "Run experiment");
+  const bar = $("batchProgress");
+  if (Acceleration.state.busy) {
+    $("batchStatus").textContent = "Finishing hardware checks...";
+    await Acceleration.ensure();
+  }
+  let t = 0;
+  while (t < ms && $("modal").open && bar.isConnected) {
+    const count = Math.min(step ? 15 : 40, ms - t);
+    if (step) {
+      for (let i = 0; i < count; i++) {
+        if (!step(t + i)) {
+          $("modal").close();
+          notice("Contact removed during pairing");
+          render();
+          return false;
+        }
+      }
+    } else advance(count);
+    t += count;
+    bar.value = t / ms;
+    $("batchStatus").textContent = `${t} / ${ms} ms`;
     await new Promise(resolve => requestAnimationFrame(resolve));
   }
-  if ($("batchProgress") && $("modal").open) $("modal").close();
+  if (!bar.isConnected) return false;
+  if ($("modal").open) $("modal").close();
   render();
+  return t === ms;
 }
 $("stepCell").onclick = () => manualStep(1);
 $("fastCell").onclick = () => runBatch(1000);
@@ -986,7 +1064,9 @@ function stimulate(kind) {
   if (workspace !== "loops") selectPlot(workspace === "molecules" ? proteinPlot(molecules.key) : isDA ? daPlot : "voltage");
   if (!running) advance(isDA ? 650 : 160);
   render();
-  notice(({ eps: `Glutamate at ${sim.c.nodes[site].name}`, ips: `GABA at ${sim.c.nodes[site].name}`, burst: "DA burst: +28 Hz for 280 ms", dip: "DA firing paused for 600 ms" })[kind]);
+  notice(({ eps: `Glutamate at ${sim.c.nodes[site].name}`, ips: `GABA at ${sim.c.nodes[site].name}`,
+    burst: sim.snc ? "SNc +300 pA for 280 ms" : "DA burst: +28 Hz for 280 ms",
+    dip: sim.snc ? "SNc -180 pA for 600 ms" : "DA firing paused for 600 ms" })[kind]);
 }
 all("[data-blocks]").forEach(b => b.onclick = () => {
   const r = M.remodel(sim, Number(b.dataset.blocks));
@@ -1009,7 +1089,7 @@ $("condition").onclick = () => {
 };
 $("preset").onchange = () => load(sim.p.type, $("preset").value);
 $("sample").onchange = () => {
-  page = "inputs";
+  page = $("sample").value === "circuit" ? "circuit" : "inputs";
   load("D1", "balanced");
   notice(sim.c.sample === "l3" ? "Feb27n \u00b7 Layer III, rhesus prefrontal cortex" : "New striatal experiment");
 };
@@ -1084,15 +1164,22 @@ $("plot").onclick = e => {
 $("plot").onpointerleave = () => { hover = null; graph(); };
 $("window").onchange = graph;
 document.addEventListener("keydown", e => {
-  if ($("modal").open || !$("still").hidden) return;
+  if ($("modal").open || $("perfPanel").open || !$("still").hidden) return;
   if (e.key === "Escape" && document.querySelector(".full")) $("expand").click();
   if (e.code === "Space" && !e.repeat && e.target === document.body) {
     e.preventDefault(); toggle();
   }
 });
-window.addEventListener("resize", render);
-load("D1", "balanced", ["#l3", "#trials"].includes(location.hash) ? "l3" : location.hash === "#reference" ? "" : "msn");
-tab(location.hash === "#vmat2" ? "vesicles" : "inputs");
+// Settle a pending molecular boundary before changing a probe or parameter.
+for (const event of ["input", "change", "click", "pointerdown", "keydown"]) {
+  document.addEventListener(event, e => {
+    if (!$("perfPanel").contains(e.target)) Acceleration.flush();
+  }, true);
+}
+window.addEventListener("resize", () => { Acceleration.flush(); render(); });
+load("D1", "balanced", ["#l3", "#trials"].includes(location.hash) ? "l3" : location.hash === "#reference" ? "" :
+  location.hash === "#circuit" ? "circuit" : "msn");
+tab(location.hash === "#vmat2" ? "vesicles" : location.hash === "#circuit" ? "circuit" : "inputs");
 if (location.hash === "#trials") {
   chooseProbe(76);
   TrialPanel.open(true);
@@ -1106,26 +1193,32 @@ if (location.hash === "#parkinsons" || location.hash === "#epilepsy") {
 let last = performance.now(), carry = 0, lastDraw = 0;
 function frame(now) {
   const visible = !$("modal").open && !document.hidden;
+  let drawn = false;
   if (capture?.playing && visible) {
     const index = Math.min(1999, capture.index + Math.max(1, Math.round((now - last) * 0.25)));
     inspectSample(index);
+    drawn = true;
     if (index === 1999) replayPlay(false);
   }
   if (visible && workspace === "molecules" && molecules.auto) {
     molecules.yaw += Math.min(100, now - last) * 0.0006;
     molecules.draw();
+    drawn = true;
   }
-  if (running && visible && $("still").hidden) {
+  if (running && visible && $("still").hidden && !Acceleration.state.busy) {
     carry += Math.min(now - last, 150) * Number($("speed").value);
-    advance(Math.min(sim.c.sample ? 24 : 300, Math.floor(carry)));
-    carry %= 1;
-    if (now - lastDraw >= 32) {
+    const limit = sim.c.sample ? 24 : 300;
+    carry = Math.min(carry, limit + carry % 1);
+    if (!Acceleration.waiting() && now - lastDraw >= 32) {
       drawScene();
       graph();
       if (Math.floor(now / 100) !== Math.floor(lastDraw / 100)) meters();
       lastDraw = now;
+      drawn = true;
     }
+    if (!Acceleration.waiting()) carry -= advance(Math.floor(carry), null, sim.p.current, true, true);
   } else if (view.dirty && workspace === "cell") drawScene();
+  PerformancePanel.frame(now, drawn);
   last = now;
   requestAnimationFrame(frame);
 }

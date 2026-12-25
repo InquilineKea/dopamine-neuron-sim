@@ -5,6 +5,66 @@ Other records were located through web literature searches of PMC and publisher
 pages. These are selected measurements and mechanistic sources, not a systematic
 review or individual-cell electrophysiology data. No paper code was used.
 
+## Coupled mouse circuit
+
+**Source and conversion.** [Meza, Lopez-Jury, Canavier and Henny
+(2018)](https://doi.org/10.1523/JNEUROSCI.1432-17.2017) studied mouse
+nigral dopaminergic neurons. The [ModelDB 235320 record](https://modeldb.science/235320)
+identifies the cell as substantia nigra pars compacta. Source:
+[dopaminergic.hoc, pinned 2019-05-31 revision](https://github.com/ModelDBRepository/235320/blob/ff95fa9400295bec18d37b552a1334d85b07147c/dopaminergic.hoc),
+SHA-256 `54d29a7b6cabc0c8cf76a3ad579e2cb84dfdd4e99c9e5ad02cb9ea6f4a11de42`.
+The archive did not declare a repository license; verify redistribution
+terms before publication. Optional `node sources/prepare-nigra.cjs <path>`
+reads that exact local file as text (`--fetch` retrieves the pinned input).
+It transcribes the parent map and extracts 7,930 x/y/z/diameter entries
+from the 60 source sections without executing HOC or importing mechanisms.
+The bundled numeric data are sufficient to run offline.
+
+The soma is lumped. Each of 57 dendritic sections, the AIS and axonal
+path retains its parent. Long paths are divided at traced vertices after
+70 um (40 um for axon). Diameters and path lengths determine taper area
+and coupling with assumed 1 uF/cm^2 and 150 ohm cm. Source geometry is
+not evidence of a physical projection to WT-P270-20. The two preparations,
+modeled terminal and synthetic MSN spine positions are independent.
+
+**Electrical assumptions.** [Somatodendritic excitability](https://pmc.ncbi.nlm.nih.gov/articles/PMC6595954/),
+[inward pacemaker currents](https://pmc.ncbi.nlm.nih.gov/articles/PMC8456572/)
+and [D2 inhibition](https://pmc.ncbi.nlm.nih.gov/articles/PMC6305199/)
+motivate the channel families and signs. The Na/K gates, A-current,
+CaV1.3, SK, HCN and inward leak are a new reduced model, not reproduction
+of any source solver or a fit to same-cell firing. Somatic crossings
+increment a local DA proxy for D2/GIRK feedback, separate from striatal
+DA. Distal axon crossings schedule terminal arrivals after an assumed
+8 ms. The nominal CaV2.1/2.2 contribution is 60:40, Ca decay 12 ms and
+cubic drive is normalized to one spike equivalent per isolated arrival.
+The terminal still applies its CaV and SNARE gain, D2 feedback and finite
+vesicle supply. Conditioning and stand-alone transporter comparisons
+use prescribed drive. The four-ion ledger applies to the receiving
+cell, not SNc or axonal transport between regions.
+
+[Day et al.](https://www.jneurosci.org/content/28/45/11603) motivate
+dendritic NaV and Kv4 sensitivity in MSNs; [Plotkin et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC3235762/)
+motivate local NMDA and calcium-dependent integration, not a claim that
+L-type blockade abolishes plateaus. Kir2, Kv7, BK, NaV and calcium gates
+are effective currents; half-voltages, time constants, density gradients
+and subtype labels are illustrative. They are enabled in the circuit,
+not retrofitted to the L3 or Planert reference experiments.
+
+**Local plasticity.** [Yagishita et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC4225776/)
+support delayed dopaminergic modulation of D1 spine growth. [Striatal
+GluA1 trafficking](https://www.jbc.org/article/S0021-9258(20)55395-7/fulltext)
+distinguishes surface delivery from synaptic capture. [Actin-dependent
+trafficking](https://doi.org/10.3389/fncel.2014.00381) motivates a link to
+the cytoskeleton. The D2 pause is an exploratory extrapolation from
+[dopamine-dip learning](https://doi.org/10.1038/s41586-020-2115-1).
+Head calcium drives competing local CaMKII and calcineurin/PP1 signals.
+Cell-wide PKA above a pathway-specific tonic reference and DARPP-32 gate
+a local Ser845 proxy. Their interaction with the calcium tag affects
+receptor trapping and Rac1/Cdc42 versus RhoA/cofilin. TrkB/mTOR support
+actin assembly. Pool sizes, turnover, actin fractions and head/neck
+scaling are assumed. This is not a measured reaction network, prediction
+of synapse lifetime, or a reconstruction of individual receptor positions.
+
 ## Human microscopy: attribution and limits
 
 Four original JPEG figures are included for offline inspection, as published

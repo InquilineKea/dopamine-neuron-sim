@@ -136,6 +136,7 @@ const TrialPanel = (() => {
 
   function stop() {
     if (!job) return;
+    if (job.workers) Acceleration.stopTrials(job.workers);
     job = null;
     select(selected);
   }
@@ -146,11 +147,43 @@ const TrialPanel = (() => {
     let elapsed = 0;
     $("trialMeter").value = 0;
     try {
+      if (queue.length > 1 && ["auto", "workers"].includes(Acceleration.state.mode)) {
+        controls();
+        $("trialStatus").textContent = "Verifying multicore trial execution...";
+        const workers = await Acceleration.trialPool();
+        if (job !== current || !$("modal").open) return;
+        if (workers) {
+          current.workers = workers;
+          const progress = queue.map(() => 0);
+          const update = (index, ms) => {
+            if (job !== current) return;
+            progress[index] = ms;
+            $("trialMeter").value = progress.reduce((sum, t) => sum + t, 0) / total;
+          };
+          $("trialStatus").textContent = `Running ${queue.length} pairs on ${Math.min(queue.length, workers.count)} CPU workers`;
+          try {
+            const results = await Promise.all(queue.map(async (key, i) => {
+              const result = await workers.trial(i, [key, target.type, target.id, target.contact], ms => update(i, ms));
+              update(i, protocols[key].duration);
+              return result;
+            }));
+            if (job !== current || !$("modal").open) return;
+            for (const result of results) target.results[result.key] = result;
+            select(selected);
+            return;
+          } catch (e) {
+            if (job !== current) return;
+            Acceleration.stopTrials(workers, e.message);
+            current.workers = null;
+            $("trialMeter").value = 0;
+          }
+        }
+      }
       for (const key of queue) {
         current.key = key;
         controls();
         if (!target.results[selected]) select(selected);
-        $("trialStatus").textContent = `Running ${queue.indexOf(key) + 1}/${queue.length}: ${protocols[key].title}`;
+        $("trialStatus").textContent = `CPU reference ${queue.indexOf(key) + 1}/${queue.length}: ${protocols[key].title}`;
         const pair = CellTrials.run(key, target.type, target.id, target.contact);
         let step;
         do {

@@ -1,10 +1,11 @@
 "use strict";
 
 // Parent-before-child ordering is shared by the electrical solver and microscope.
-const SpinyCable = (() => {
+function makeSpinyCable() {
   const anatomy = typeof module === "undefined" ? Anatomy : require("./anatomy.js");
   const ions = typeof module === "undefined" ? Homeostasis : require("./homeostasis.js");
   const systems = typeof module === "undefined" ? CellSystems : require("./systems.js");
+  const channels = typeof module === "undefined" ? ActiveChannels : require("./channels.js");
   const dt = 0.1;
   const sig = x => 1 / (1 + Math.exp(-x));
   const sat = (v, half) => v / (v + half);
@@ -53,7 +54,8 @@ const SpinyCable = (() => {
       ions.initialize(c, p);
       systems.initialize(c);
       // Keep a stable array of fully populated records in the inner solver.
-      c.nodes = nodes.map(x => ({ ...x, gNa: 0, gK: 0, gCa: 0, fast: 0, slow: 0, open: 0,
+      c.nodes = nodes.map(x => ({ ...x, gates: p.circuit && x.depth ? channels.gates(x.v) : null,
+        gNa: 0, gK: 0, gCa: 0, fast: 0, slow: 0, open: 0,
         directNMDA: 0, gExc: 0, leakG: 0, leakE: m.rest, work: 0, nextSite: 0, adaptation: 0 }));
     }
     return c;
@@ -65,7 +67,9 @@ const SpinyCable = (() => {
     x.input = kind;
     if (kind === "eps") {
       const drive = scale * p.eps * m.gain;
-      const ampa = drive * p.ampa * m.ampaRetention * x.weight;
+      // In the circuit, anchored receptors already include scaffold and
+      // local gene delivery. Don't apply the aggregate AMPA multiplier twice.
+      const ampa = drive * p.ampa * (c.molecular && x.sites.length ? 1 : m.ampaRetention * x.weight);
       const nmda = drive * 0.48 * p.nmda;
       if (!c.sample || !ions.activate(c, x, ampa, nmda, site, scale)) {
         x.ampa += ampa;
@@ -108,6 +112,7 @@ const SpinyCable = (() => {
         x.h += (sig(-(v + 36) / 4) - x.h) * (v > -35 ? 0.14 : 0.027);
         x.n += (sig((v + 20) / 4.2) - x.n) * (v > -30 ? 0.16 : 0.052);
         let gNa = p.nav * (i === 0 ? 1080 : i === 1 ? 265 : 112) * activation * x.h;
+        if (p.circuit && i) gNa *= p.nav16;
         let gK = p.kv * (i === 0 ? 1350 : i === 1 ? 245 : 126) * x.n * x.n;
         if (l3 && !i) {
           // Persistent inward current and a slow depolarization-driven K gate
@@ -122,8 +127,13 @@ const SpinyCable = (() => {
         x.iK = gK * (-90 - v);
         g += gNa + gK;
         rhs += gNa * ena + ek * gK;
+      } else if (x.gates) {
+        channels.dendrite(x, p, m.mod);
+        g += x.gNa + x.gK;
+        rhs += x.gNa * x.ena + x.gK * ek;
       }
-      const gCa = p.vdcc * x.cap * (i === 3 ? 0.45 : 0.06) * sig((v + (i === 3 ? 8 : 24)) / 4.5);
+      const gCa = p.vdcc * (x.gates ? x.gates.gL + x.gates.gT :
+        x.cap * (i === 3 ? 0.45 : 0.06) * sig((v + (i === 3 ? 8 : 24)) / 4.5));
       if (spatial) x.gCa = gCa;
       x.iCa = gCa * (eca - v);
       if (i === 3) c.releaseCa = c.releaseCa * 0.95 + dt * x.iCa / 100;
@@ -259,6 +269,7 @@ const SpinyCable = (() => {
   }
 
   return { tree, distal, first, create, synapse, integrate, metabolism, step, anatomy, ions, systems };
-})();
+}
+const SpinyCable = makeSpinyCable();
 
 if (typeof module !== "undefined") module.exports = SpinyCable;

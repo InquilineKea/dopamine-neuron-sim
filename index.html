@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; worker-src blob:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'">
   <title>Striatum | MSN and prefrontal cell lab</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="atlas.css">
@@ -12,7 +12,13 @@
   <link rel="stylesheet" href="cell.css">
   <link rel="stylesheet" href="reconstruction.css">
   <link rel="stylesheet" href="trials.css">
+  <link rel="stylesheet" href="circuit.css">
+  <link rel="stylesheet" href="performance.css">
   <script defer src="sources/traces.js"></script>
+  <script defer src="sources/nigra-trace.js"></script>
+  <script defer src="channels.js"></script>
+  <script defer src="nigra.js"></script>
+  <script defer src="spine-dynamics.js"></script>
   <script defer src="anatomy.js"></script>
   <script defer src="homeostasis.js"></script>
   <script defer src="systems.js"></script>
@@ -29,7 +35,13 @@
   <script defer src="tissue.js"></script>
   <script defer src="instruments.js"></script>
   <script defer src="trials.js"></script>
+  <script defer src="molecular-batch.js"></script>
+  <script defer src="spine-gpu.js"></script>
+  <script defer src="compute-workers.js"></script>
+  <script defer src="acceleration.js"></script>
+  <script defer src="performance-panel.js"></script>
   <script defer src="trial-panel.js"></script>
+  <script defer src="circuit-panel.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -50,6 +62,7 @@
       <button data-workspace="tissue"><i data-icon="scope"></i>Human tissue</button>
     </div>
     <div class="tools">
+      <button id="performanceButton" class="quiet" aria-label="Performance and acceleration" title="Performance and acceleration" aria-haspopup="dialog"><i data-icon="bars"></i><span>Performance</span></button>
       <button id="notes" class="quiet" aria-label="Model notes" title="Model notes &amp; sources"><i data-icon="book"></i><span>Model notes</span></button>
       <button id="export" class="quiet" aria-label="Export CSV" title="Export recording and parameters to CSV"><i data-icon="download"></i><span>Export CSV</span></button>
     </div>
@@ -70,6 +83,27 @@
       <div id="scene" class="spatial">
         <canvas id="neuron" role="img" aria-label="Schematic medium spiny neuron with dendritic spines, synaptic activity and axon"></canvas>
         <div id="terminalMap" hidden></div>
+        <div id="projection" hidden>
+          <div class="row projection-head">
+            <h1>Nigrostriatal circuit</h1>
+            <button id="rotateReset" title="Reset the orientation of both cells"><i data-icon="rotate"></i>Reset view</button>
+          </div>
+          <div class="projection-labels">
+            <div class="gold">SNc <span id="sncLabel"></span></div>
+            <button id="projectionDA" title="Inspect the connected dopamine terminal in VMAT2"></button>
+            <div class="cyan"><b id="receiverLabel"></b> <span id="receiverV"></span></div>
+          </div>
+          <div class="projection-map">
+            <canvas id="circuitMap" role="img" aria-label="Mouse SNc and MSN reconstructions. Drag to rotate, select a branch to probe. Dashed projection is modeled."></canvas>
+          </div>
+          <div class="row projection-key"><span id="sncProbe"></span><span id="projectionLine"></span><span id="msnProbe"></span></div>
+          <div id="molecularStrip">
+            <canvas id="headLens" role="img" aria-label="Selected spine with actin and synaptic receptors, schematic"></canvas>
+            <div class="spine-size"><b id="headNumber"></b><span id="headSize"></span><span id="neckSize"></span></div>
+            <div id="poolBars"></div>
+            <div id="actinBar"></div>
+          </div>
+        </div>
         <div class="scene-title">
           <h1 id="sceneTitle">Medium spiny neuron</h1>
           <div id="cellSubtitle"><span id="cellLabel">D1 &middot; Direct pathway</span><span class="separator">/</span><span id="regionLabel">60 compartments</span></div>
@@ -150,6 +184,14 @@
           <button data-plot="gene">Proteins</button>
           <button data-plot="outside">Glia</button>
         </div>
+        <div id="circuitPlots" class="group" hidden>
+          <button data-plot="pairV">Spikes</button>
+          <button data-plot="pairDA">DA</button>
+          <button data-plot="contact">Spine</button>
+          <button data-plot="trafficking">AMPA</button>
+          <button data-plot="actin">Actin</button>
+          <button data-plot="gates">Channels</button>
+        </div>
         <span class="select"><select id="window" aria-label="Recording window">
           <option value="200">200 ms</option>
           <option value="1000">1 s</option><option value="2000" selected>2 s</option>
@@ -173,6 +215,7 @@
         <div class="row specimen">
           <label for="sample">Neuron</label>
           <span class="select"><select id="sample" aria-label="Neuron sample, starts a fresh run">
+            <option value="circuit">SNc &rarr; MSN &middot; circuit</option>
             <option value="msn">Mouse MSN &middot; 3D</option>
             <option value="l3">Prefrontal L3 &middot; 3D</option>
             <option value="">MSN &middot; calibrated tree</option>
@@ -183,6 +226,7 @@
           <button data-type="D2" aria-pressed="false"><b>D2</b>Indirect</button>
         </div>
         <div id="l3Label" hidden>Rhesus &middot; Area 46 &middot; Glutamatergic</div>
+        <button id="openCircuit" data-page="circuit"><i data-icon="branch"></i>SNc &rarr; MSN<span>Start circuit</span><i data-icon="arrow"></i></button>
         <button id="pairedTrials"><i data-icon="pulse"></i>Paired experiments <span>6 protocols</span><i data-icon="arrow"></i></button>
       </div>
       <nav aria-label="Experiment controls">
@@ -194,6 +238,39 @@
         <button data-page="spines">Spines</button>
       </nav>
       <div class="scroll">
+        <section id="circuit" hidden>
+          <div class="row circuit-heading"><h3>SNc stimulation</h3><button id="linkSwitch" aria-pressed="true">Connected</button></div>
+          <div class="stim">
+            <button id="exciteSNc" class="gold">+300 pA</button>
+            <button id="inhibitSNc" class="purple">Pause drive</button>
+            <button id="runCircuit" class="cyan">Run 1 s</button>
+          </div>
+          <p id="projectionCount"></p>
+          <div class="row circuit-target">
+            <span class="select"><select id="circuitBranch" aria-label="MSN dendrite"></select></span>
+            <span class="select"><select id="circuitSite" aria-label="MSN contact"></select></span>
+          </div>
+          <div class="twin">
+            <button id="testContact">Glutamate</button>
+            <button id="pairCue" class="primary">Pair + compare</button>
+          </div>
+          <p id="cueDescription"></p>
+          <div id="pairOutcome" hidden aria-live="polite"></div>
+          <details><summary>SNc neuron &amp; axon</summary>
+            <div id="sncReadings" class="values"></div><div id="sncControls"></div>
+          </details>
+          <details><summary>MSN active dendrite</summary>
+            <div id="activeReadings" class="values"></div><div id="activeControls"></div>
+          </details>
+          <details><summary>Receptors &amp; actin</summary>
+            <div id="molecularReadings" class="values"></div><div id="remodelControls"></div>
+          </details>
+          <details><summary>What is reconstructed?</summary>
+            <p>Mouse SNc: Meza et al., ModelDB 235320. Mouse MSN: WT-P270-20, ModelDB 237653. These are independent specimens, drawn at separate scales. Drag to rotate; click a branch to inspect.</p>
+            <p>The dashed extension, 8 ms delay, shared striatal DA pool and MSN contacts are simulated. The highlighted spine receives glutamate, not a direct DA synapse. Receptor pools, rates and shape changes are illustrative and accelerated.</p>
+            <p>Live dopamine comes only from propagated SNc spikes. Paired experiments, fast terminal conditioning and VMAT2/variant comparisons are separate reference protocols with prescribed drive.</p>
+          </details>
+        </section>
         <section id="inputs">
           <div class="row probe-head">
             <label for="probeSite"><i data-icon="lens"></i>Probe</label>
@@ -498,6 +575,53 @@
       </details>
     </aside>
   </main>
+  <dialog id="perfPanel" aria-labelledby="perfTitle">
+    <div class="row modal-head">
+      <h2 id="perfTitle">Performance &amp; acceleration</h2>
+      <button class="square" id="closePerf" aria-label="Close performance panel"><i data-icon="x"></i></button>
+    </div>
+    <article>
+      <div class="perf-vitals">
+        <div>Simulation<b id="perfSpeed">--</b><small id="perfTarget"></small></div>
+        <div>Rendering<b id="perfFPS">--</b><small>frames / second</small></div>
+        <div>GPU workload<b id="perfWork">Idle</b><small id="perfKernel">No dispatch yet</small></div>
+        <div>Max error<b id="perfError">--</b><small id="perfCheck">vs CPU reference</small></div>
+      </div>
+      <div class="row perf-heading"><h3>Compute mode</h3><button id="perfRetry">Retest hardware</button></div>
+      <div class="group" id="perfModes" aria-label="Compute mode">
+        <button data-compute="auto" aria-pressed="true">Auto</button>
+        <button data-compute="gpu">WebGPU</button>
+        <button data-compute="workers">Multicore CPU</button>
+        <button data-compute="cpu">CPU reference</button>
+      </div>
+      <p id="perfRoutes"></p>
+      <table aria-label="Verified execution times in milliseconds" id="perfTable">
+        <thead><tr><th>Backend</th><th>Spine step</th><th>Full sweep</th><th>Max error</th></tr></thead>
+        <tbody id="perfRows"></tbody>
+      </table>
+      <p id="perfStatus" role="status"></p>
+      <div class="row perf-heading"><h3>Spine response sweep</h3><button class="primary" id="perfRun">Run 1,089 trials</button></div>
+      <p id="perfSource"></p>
+      <div id="perfOutput" hidden>
+        <div class="perf-chart">
+          <span>Insertion</span>
+          <canvas id="perfHeat" width="330" height="330" tabindex="0" role="img" aria-label="Anchored AMPA, insertion versus PSD-95. Click or use arrow keys to inspect"></canvas>
+          <span>PSD-95</span>
+        </div>
+        <div>
+          <div class="row"><b id="perfGain"></b><button id="perfCSV">CSV</button></div>
+          <div id="perfDetail"></div>
+          <p id="perfResult"></p>
+          <div class="perf-scale"><span id="perfLow"></span><span id="perfHigh"></span></div>
+        </div>
+      </div>
+      <details><summary>How timing and accuracy are measured</summary>
+        <p>Auto picks the lowest median of three verified runs per molecular workload, after warm-up. The spine test uses 1,000 contacts and one 10 ms update. Timings include dispatch and readback, not reference verification. GPU work is dispatched groups, not system utilization. GPU timestamps depend on the adapter.</p>
+        <p>Live circuit playback checks one rotating contact per update and checks every receptor balance. Each sweep checks all endpoints. Error is the largest absolute difference divided by max(1, absolute reference); the GPU limit is 0.00005. Workers must match exactly. These checks do not bound long-term drift.</p>
+        <p>Cable voltage, ion accounting, single steps, captures and matched circuit comparisons stay on the CPU. Run all in Paired experiments can use workers after a separate protocol check. CPU reference uses double precision; start a fresh experiment for a reproducible baseline.</p>
+      </details>
+    </article>
+  </dialog>
   <dialog id="modal">
     <div class="row modal-head"><h2 id="modalTitle"></h2><button class="square" id="close" aria-label="Close"><i data-icon="x"></i></button></div>
     <article id="trialPanel" hidden>
@@ -536,6 +660,7 @@
     <article id="results" hidden></article>
     <article id="guide" hidden>
       <h3>What you are simulating</h3>
+      <p><b>SNc &rarr; MSN</b> starts a separate mouse circuit. Stimulate the SNc soma, interrupt its projection or pair a selected glutamatergic contact with a delayed SNc current step. The <a href="https://modeldb.science/235320" target="_blank" rel="noopener">SNc anatomy</a> includes the axon initial segment. The remaining path to the striatum is modeled, not traced. Conductances and molecular times are illustrative; rheobase calibration belongs to the reference tree only.</p>
       <p><b>Paired experiments</b> compares six interventions against matched controls on the L3 reference branch or your selected 3D dendrite. Choose a measurement to plot it, drag the time cursor, or export completed pairs as CSV. These results are simulations, not recordings from the specimen.</p>
       <p>Choose <b>Mouse MSN</b> for the modified WT-P270-20 striatal reconstruction, or <b>Prefrontal L3</b> for Feb27n, a layer III pyramidal neuron from rhesus macaque area 46. Drag the neuron to rotate, Shift-drag to pan. The axon and output bouton are modeled in both. The L3 bouton releases glutamate rather than GABA. Dopamine comes from a separate modeled input.</p>
       <p>The MSN uses simulated contacts. Feb27n has 5,505 spine annotations, including some missing neck widths; defaults and resistance limits are model assumptions. See <a href="https://modeldb.science/237653" target="_blank" rel="noopener">Lindroos et al.</a> and <a href="https://modeldb.science/168858" target="_blank" rel="noopener">Coskren et al.</a> on ModelDB. No disease diagnosis is inferred from either trace.</p>

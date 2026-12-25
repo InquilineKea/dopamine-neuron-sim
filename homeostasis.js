@@ -1,6 +1,6 @@
 "use strict";
 
-const Homeostasis = (() => {
+function makeHomeostasis() {
   const anatomy = typeof module === "undefined" ? Anatomy : require("./anatomy.js");
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const units = 0.01036427; // pA ms to mM um^3 for a monovalent ion.
@@ -63,7 +63,7 @@ const Homeostasis = (() => {
     if (site === undefined) x.nextSite = (x.nextSite || 0) + 1;
     if (!s.active) { c.active.push(index); s.active = true; }
     s.ampa += ampa * s.efficacy;
-    s.nmda += nmda;
+    s.nmda += nmda * (s.mol ? s.mol.nGain : 1);
     s.last = c.clock;
     x.glutamate += drive;
     return true;
@@ -102,7 +102,8 @@ const Homeostasis = (() => {
       s.calcium -= escape;
       x.ions[3] += escape;
       const activity = s.calcium / (0.08 + s.calcium);
-      s.efficacy += (x.weight * (1 + 0.45 * activity) - s.efficacy) / 480;
+      if (s.mol) s.mol.caSum += activity;
+      else s.efficacy += (x.weight * (1 + 0.45 * activity) - s.efficacy) / 480;
       if (s.alive && (s.ampa + s.nmda > 1e-5 || s.calcium > 1e-8)) c.active[keep++] = i;
       else {
         x.ions[3] += s.calcium;
@@ -219,5 +220,6 @@ const Homeostasis = (() => {
     }
   }
   return { initialize, names, totals, advance, activate, heads, headCalcium, integrateFlux };
-})();
+}
+const Homeostasis = makeHomeostasis();
 if (typeof module !== "undefined") module.exports = Homeostasis;

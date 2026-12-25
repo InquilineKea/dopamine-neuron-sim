@@ -1,8 +1,10 @@
 "use strict";
 
 // Units: ms, mV, pA, pF, nS. Only the extracellular DA pool is scaled as nM.
-const Striatum = (() => {
+function makeStriatum() {
   const cable = typeof module === "undefined" ? SpinyCable : require("./cable.js");
+  const nigra = typeof module === "undefined" ? Nigra : require("./nigra.js");
+  const spines = typeof module === "undefined" ? SpineDynamics : require("./spine-dynamics.js");
   const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
   const sat = (x, k) => x / (x + k);
   const approach = (a, b, dt, tau) => a + (b - a) * (1 - Math.exp(-dt / tau));
@@ -20,9 +22,13 @@ const Striatum = (() => {
 
   const receptor = p => p.type === "D2" ? "d2" : "d1";
   function defaults(type = "D1", sample = type === "L3" ? "l3" : "") {
-    const direct = type === "D1";
+    const direct = type === "D1", circuit = sample === "circuit";
+    if (circuit) sample = "msn";
     return {
       type, sample, current: sample === "l3" ? 135 : direct ? 210 : 135, glut: 34, gaba: 16, tonic: 4,
+      circuit, connected: true, sncCurrent: 0, sncNa: 1, sncK: 1, pace: 1, sncCa: 1, sncSK: 1, hcn: 1, sncD2: 1,
+      pq: 1, nType: 1, nav16: 1, dendNa: 1, kv4: 1, kv7: 1, kir2: 1, cav13: 1, cav3: 1, bk: 1,
+      calcineurin: 1, exocytosis: 1, endocytosis: 1, polymerize: 1, sever: 1,
       neck: 1, diffusion: 1, eaat: 1, kir4: 1, microglia: 1, oxygen: 1, glucose: 1,
       glycolysis: 1, tca: 1, ci: 1, cii: 1, ciii: 1, civ: 1, cv: 1,
       motors: 1, drp1: 1, mfn: 1, pink1: 1, damage: 0,
@@ -180,7 +186,7 @@ const Striatum = (() => {
   for (const type of Object.keys(data)) {
     const p = defaults(type);
     // Somatic leak fitted by bisection on 2 s steps with the full cable load.
-    anchor[type] = { base: score(steady(p, 25)), bath: score(steady(p, 60000)),
+    anchor[type] = { pka: steady(p, 25).pka, base: score(steady(p, 25)), bath: score(steady(p, 60000)),
       g0: type === "D1" ? 5.7513 : 4.0815, g1: type === "D1" ? 5.7455 : 3.9876 };
   }
 
@@ -257,7 +263,8 @@ const Striatum = (() => {
 
   function create(p = defaults()) {
     const t = terminal(), s = steady(p, t.da), m = membrane(p, s);
-    return { p, t, s, m, c: cable.create(m, false, p), flux: rates(t, p, p.tonic),
+    return { p, t, s, m, c: cable.create(m, false, p), snc: p.circuit ? nigra.create() : null,
+      flux: rates(t, p, p.circuit ? 0 : p.tonic),
       time: 0, seed: 7919, glu: 0, spikes: [], burst: 0, dip: 0,
       events: { eps: -10000, ips: -10000, da: -10000, spike: -10000 } };
   }
@@ -267,7 +274,7 @@ const Striatum = (() => {
     if (kind === "burst" || kind === "dip") {
       sim.burst = kind === "burst" ? 280 : 0;
       sim.dip = kind === "dip" ? 600 : 0;
-      sim.events.da = time;
+      if (!sim.snc) sim.events.da = time;
     } else {
       cable.synapse(c, p, m, kind, id, scale, site);
       if (kind === "eps") sim.glu += scale;
@@ -276,14 +283,14 @@ const Striatum = (() => {
   }
 
   const random = sim => ((sim.seed = (Math.imul(1664525, sim.seed) + 1013904223) >>> 0) / 4294967296);
-  const terminalHz = sim => sim.dip > 0 ? 0 : sim.p.tonic + (sim.burst > 0 ? 28 : 0);
+  const terminalHz = sim => sim.snc ? sim.snc.drive : sim.dip > 0 ? 0 : sim.p.tonic + (sim.burst > 0 ? 28 : 0);
   function volley(sim, id, distributed, scale = 1) {
     if (!sim.c.nodes[id]?.depth) throw new RangeError("Choose a dendrite");
     const targets = distributed && sim.c.sample ? cable.anatomy.targets(sim.c, id) : null;
     sim.train = { id, distributed, ms: 0, scale, targets };
   }
 
-  function tick(sim, background = true, current = sim.p.current, sample = null) {
+  function tick(sim, background = true, current = sim.p.current, sample = null, dispatch = null) {
     const { c, p, t, s, time } = sim;
     if (sim.train) {
       const { ms, id, distributed, scale } = sim.train;
@@ -304,10 +311,15 @@ const Striatum = (() => {
       if (random(sim) < p.gaba / 1000) fire(sim, "ips", random(sim) < 0.8 ? 0 :
         c.sample ? c.primary[Math.floor(random(sim) * c.primary.length)] : 4 + Math.floor(random(sim) * 8) * 7);
     }
+    if (sim.snc) nigra.advance(sim.snc, p, sim.burst ? 300 : sim.dip ? -180 : 0);
     const hz = terminalHz(sim);
     if (sim.dip) sim.dip--;
     if (sim.burst) sim.burst--;
     sim.flux = chemistry(t, p, hz, 1);
+    if (sim.snc) {
+      sim.snc.released += sim.flux.release / 1000;
+      if (sim.flux.release > 1 && time - sim.events.da > 30) sim.events.da = time;
+    }
     sim.glu *= Math.exp(-1 / 90);
     signals(s, p, t.da, sim.glu, c.calcium, 1);
     sim.m = membrane(p, s);
@@ -320,6 +332,7 @@ const Striatum = (() => {
       if (sample) sample(c);
     }
     cable.metabolism(c, p, s.ip3, s.creb);
+    if (c.molecular) spines.update(c, p, s, anchor[p.type].pka, dispatch);
     sim.time++;
     while (sim.spikes[0] <= sim.time - 1000) sim.spikes.shift();
     return c.nodes[0].peak;
@@ -332,6 +345,7 @@ const Striatum = (() => {
     sim.s = steady(p, t.da);
     sim.m = membrane(p, sim.s);
     sim.c = cable.create(sim.m, false, p);
+    if (sim.snc) sim.snc = nigra.create();
     sim.train = null;
     sim.glu = sim.burst = sim.dip = 0;
     sim.spikes = [];
@@ -423,6 +437,7 @@ const Striatum = (() => {
     variants, nqoCapacity, thAvailable, compareVariants,
     signals, steady, membrane, condition, cable,
     volley, step, sweep, psp, remodel, clamp };
-})();
+}
+const Striatum = makeStriatum();
 
 if (typeof module !== "undefined") module.exports = Striatum;

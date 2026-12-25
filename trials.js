@@ -1,7 +1,7 @@
 "use strict";
 
 // A run owns both cells. Never borrow live parameters, clocks or random state.
-const CellTrials = (() => {
+function makeCellTrials() {
   const model = typeof module === "undefined" ? Striatum : require("./model.js");
   const protocols = {
     mito: {
@@ -137,5 +137,6 @@ const CellTrials = (() => {
     return lines.join("\r\n");
   }
   return { protocols, specimen, run, csv };
-})();
+}
+const CellTrials = makeCellTrials();
 if (typeof module !== "undefined") module.exports = CellTrials;

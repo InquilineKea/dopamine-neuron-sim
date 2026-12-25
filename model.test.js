@@ -3,6 +3,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const M = require("./model.js");
+const Nigra = require("./nigra.js");
+const sncTrace = require("./sources/nigra-trace.js");
 const { anatomy, ions, systems } = M.cable;
 
 function run(sim, ms) {
@@ -12,6 +14,96 @@ function run(sim, ms) {
 
 function setup(type, changes = {}) {
   return M.create({ ...M.defaults(type), ...changes });
+}
+
+function circuit(type = "D1", changes = {}) {
+  return M.create({ ...M.defaults(type, "circuit"), current: 0, glut: 0, gaba: 0, ...changes });
+}
+
+test("Mouse SNc retains the axon-bearing dendrite, paces autonomously and drives a delayed terminal", () => {
+  const { sections, ais, axon } = Nigra.reconstruct();
+  assert.equal(sncTrace.paths.flat().length, 7930);
+  assert.equal(sections[sections[ais].parent].branch, 57);
+  assert.ok(sections.every((x, i) => x.parent < i && x.cap > 0 && (!i || x.link > 0)));
+  const s = circuit("D1", { tonic: 0 }), cell = s.snc;
+  while (!cell.arrivals && s.time < 500) {
+    assert.equal(cell.released, 0);
+    M.tick(s, false, 0);
+  }
+  assert.equal(cell.arrivals, 1);
+  assert.ok(cell.nodes[ais].last < cell.nodes[axon].last);
+  assert.ok(Math.abs(cell.lastArrival - cell.nodes[axon].last - 8) < 1e-8);
+  assert.ok(cell.released > 0);
+  run(s, 1500);
+  const tonic = cell.spikes.length, before = cell.arrivals, ready = s.t.ready;
+  assert.ok(tonic >= 1 && tonic <= 8);
+  M.fire(s, "burst");
+  run(s, 310);
+  assert.ok(cell.arrivals - before > tonic * 0.31 && s.t.ready < ready);
+  assert.ok(cell.nodes.every(x => Number.isFinite(x.v) && x.ca >= 0));
+});
+
+test("No prescribed DA floor: sodium, projection, terminal calcium and fusion block at distinct stages", () => {
+  for (const setting of [{ sncNa: 0 }, { connected: false }, { pq: 0, nType: 0 }, { snare: 0 }]) {
+    const s = circuit("D1", { tonic: 20, ...setting });
+    M.fire(s, "burst");
+    run(s, 220);
+    assert.equal(s.snc.nodes[s.snc.axon].spikes > 0, setting.sncNa !== 0);
+    assert.equal(s.snc.arrivals > 0, setting.sncNa !== 0 && setting.connected !== false);
+    assert.equal(s.snc.calcium > 0, setting.snare === 0);
+    assert.equal(s.snc.released, 0);
+    assert.ok(s.t.da < 25);
+  }
+});
+
+test("MSN voltage and calcium respond to local conductances, with balanced ion pools", () => {
+  function probe(settings) {
+    const s = circuit("D1", settings), x = s.c.nodes[7];
+    let peak = -100, ca = 0;
+    for (let t = 0; t < 140; t++) {
+      if (t === 35) M.volley(s, 7, false);
+      M.tick(s, false, t > 15 && t < 25 ? 950 : 0);
+      peak = Math.max(peak, x.peak);
+      ca = Math.max(ca, x.ca);
+    }
+    ions.totals(s.c).forEach((v, i) => assert.ok(Math.abs(v / s.c.initialIons[i] - 1) < 1e-10));
+    return { peak, ca };
+  }
+  const normal = probe({});
+  assert.ok(probe({ kv4: 0 }).peak > normal.peak);
+  assert.ok(probe({ dendNa: 0 }).peak < normal.peak);
+  assert.ok(probe({ cav13: 0, cav3: 0 }).ca < normal.ca);
+});
+
+for (const type of ["D1", "D2"]) {
+  test(`${type}: paired SNc current changes a tagged contact and its next EPS conductance`, () => {
+    const s = run(circuit(type), 200), branch = s.c.nodes[7];
+    const i = branch.sites.find(i => s.c.sites[i].type === 1);
+    const site = s.c.sites[i], neighbor = s.c.sites[branch.sites[0]];
+    const control = structuredClone(s), ref = control.c.sites[i];
+    for (let t = 0; t < 1600; t++) {
+      if (t < 100 && t % 20 === 0) {
+        for (const arm of [s, control]) M.fire(arm, "eps", 7, 1, i);
+      }
+      if (t === 400) {
+        assert.equal(site.efficacy, ref.efficacy);
+        M.fire(s, type === "D1" ? "burst" : "dip");
+      }
+      M.tick(control, false, 0);
+      M.tick(s, false, 0);
+    }
+    assert.ok(site.head > ref.head && site.resistance < ref.resistance);
+    assert.ok(site.mol.tag > neighbor.mol.tag && site.efficacy > neighbor.efficacy);
+    for (const a of [site, ref, neighbor]) {
+      for (const pool of [a.mol.a12, a.mol.a23, a.mol.nmda]) {
+        assert.ok(Math.min(pool.recycling, pool.surface, pool.psd) >= 0);
+        assert.ok(Math.abs(pool.recycling + pool.surface + pool.psd - pool.total) < 1e-8);
+      }
+    }
+    M.fire(control, "eps", 7, 1, i);
+    M.fire(s, "eps", 7, 1, i);
+    assert.ok(site.ampa > ref.ampa);
+  });
 }
 
 for (const [type, control, bath] of [["D1", 334.9, 315.2], ["D2", 246.9, 264.9]]) {

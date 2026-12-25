@@ -1,7 +1,8 @@
 "use strict";
 
-const Anatomy = (() => {
+function makeAnatomy() {
   const traces = typeof module === "undefined" ? CellTraces : require("./sources/traces.js");
+  const spines = typeof module === "undefined" ? SpineDynamics : require("./spine-dynamics.js");
   const cache = {};
   const types = ["Stubby", "Mushroom", "Thin"];
   const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -96,6 +97,7 @@ const Anatomy = (() => {
 
   function addSite(c, data) {
     const s = makeSite(data, c.sites.length);
+    if (c.molecular) spines.initialize(s);
     c.sites.push(s);
     c.nodes[s.node].sites.push(s.i);
     c.counts[s.type]++;
@@ -137,7 +139,8 @@ const Anatomy = (() => {
         for (const s of c.sites) {
           if (c.counts[k] >= goal) break;
           if (!s.alive && s.type === k && !s.pruned) {
-            s.alive = true; s.efficacy = 1;
+            s.alive = true;
+            if (!s.mol) s.efficacy = 1;
             c.nodes[s.node].sites.push(s.i);
             c.counts[k]++;
           }
@@ -149,6 +152,7 @@ const Anatomy = (() => {
 
   function populate(c, p) {
     const g = geometry(c.sample);
+    c.molecular = p.circuit;
     c.sites = []; c.counts = [0, 0, 0]; c.active = []; c.seed = 8301;
     for (const x of c.nodes) x.sites = [];
     for (const s of g.records) addSite(c, s);
@@ -169,5 +173,6 @@ const Anatomy = (() => {
   }
 
   return { geometry, types, cortical, point, distance, populate, resize, remove, targets };
-})();
+}
+const Anatomy = makeAnatomy();
 if (typeof module !== "undefined") module.exports = Anatomy;

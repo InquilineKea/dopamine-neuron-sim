@@ -3,7 +3,8 @@
 `sampledopamineneuron` is an offline simulator of dopamine signaling in a
 striatal medium spiny neuron or a prefrontal pyramidal cell. Stimulate a
 dendrite, follow the voltage to the soma, or compare a molecular intervention
-against a matched control. A separate terminal supplies dopamine.
+against a matched control. In **SNc -> MSN** a second reconstructed neuron
+drives the dopamine terminal with propagated spikes.
 
 Clone this repository or download and extract the ZIP, keeping `sources/`
 beside `index.html`. See the [source and attribution notes](sources/evidence.md)
@@ -16,14 +17,15 @@ Select **VMAT2 lab** for the dopamine terminal cutaway.
 Select **Inside soma** for the receiving cell, or **Spine view** for a protein illustration.
 Adding `#vmat2` to the local page URL starts directly in the terminal.
 
-The **Neuron** selector starts a new experiment, not a second neuron in a
-network. Each cell receives a separate dopamine input. The reconstruction
-drives both the drawing and electrical topology. Neither simulation measures
+The **Neuron** selector starts a new experiment. Outside circuit mode,
+the dopamine terminal uses a prescribed firing rate. The reconstruction
+drives both the drawing and electrical topology. No simulation measures
 a living cell, models a complete tissue environment or predicts disease.
 
 | Selection | Source | Solver | Output |
 |---|---|---|---|
 | Mouse MSN / 3D (default) | Modified WT-P270-20, ModelDB 237653 | 112 sections; 1,000 simulated contacts initially | GABA |
+| SNc -> MSN (`#circuit`) | Meza et al., ModelDB 235320 + WT-P270-20 | 150 SNc + 112 MSN compartments | Dopamine to MSN; GABA out |
 | Prefrontal L3 / 3D (`#l3`) | Feb27n, rhesus area 46, ModelDB 168858 | 226 sections; 5,505 annotated contacts initially | Glutamate |
 | MSN / calibrated tree (`#reference`) | Synthetic, symmetric; Planert targets | 60 sections; aggregate spines | GABA |
 
@@ -32,6 +34,105 @@ independently traced cells. The L3 cell is not assigned a striatal pathway.
 It uses a distinct soma, dendritic load, leak, persistent Na and slow K
 adaptation. The shared DA signaling controls are exploratory in cortex.
 The MSN growth protocol is not applied to Feb27n.
+
+## SNc to MSN circuit
+
+Click **SNc -> MSN** to start, or open `index.html#circuit`. Choose D1 or
+D2 before adjusting sliders: switching pathway starts a new experiment.
+Both cells keep running in Cell, Systems, Signals and VMAT2. Return with
+**View circuit**. Drag the two trees to rotate; click a branch to read
+its voltage. The trees use independent scales. Their physical separation,
+the dashed projection and the placement of MSN contacts are illustrative.
+
+1. **Check transmission.** Pause and press **+300 pA** (280 ms) or **Pause
+   drive** (-180 pA for 600 ms). These are somatic current steps, not commands
+   to emit a particular number of spikes. Check Spikes and DA. Disconnect
+   the projection and repeat: axonal spikes continue, but no new events
+   arrive. Residual terminal Ca and existing DA still decay. Blocking SNARE
+   in Proteins instead leaves arrivals intact but prevents fusion.
+2. **Check a dendrite.** Choose a branch and contact. Press **Glutamate**
+   to stimulate just this contact. Compare Spine and Channels. Change Kv4,
+   dendritic NaV, L- or T-type calcium conductances under **MSN active
+   dendrite**. For a fresh baseline, reselect the preset. The circuit
+   uses additional membrane currents, not the calibrated MSN thresholds.
+3. **Pair + compare.** From the current state clone a control, turn off
+   background and MSN bias for both, and stimulate one contact at 0, 20,
+   40, 60 and 80 ms. Only the live arm receives a new SNc current step
+   at 400 ms (D1 depolarization or D2 hyperpolarization). Compare at
+   1.6 s. The control can still pace; "no step" does not mean "no DA".
+   This advances the live cell. Closing progress stops where reached;
+   rerunning continues from the new state. The older six paired assays
+   remain separate, isolated single-cell assays.
+
+The AMPA trace and pair table show anchored AMPA relative to that site's
+initial anchored amount (100%). The three bars beside the head instead
+show the percentage of each total receptor pool currently anchored. Open
+**Receptors & actin** for recycling, mobile surface and postsynaptic density
+(PSD) pools in receptor equivalents. Each pool family conserves its total;
+gene products influence delivery, anchoring and removal, not de novo receptor
+counts. Only the modeled head and neck diameters change here. The original
+type labels and attachment points persist; population resizing and microglial
+pruning are separate mechanisms. Glutamate receptor occupancy changes the
+next synaptic conductance, not just the picture.
+
+Export CSV includes the three SNc voltages, current, spike and arrival
+counts, terminal Ca, selected dendrite conductances, receptor pools and
+local signaling. The `reference_*` fields are blank outside the matched
+interval. Local plots filter by recorded probe or spine. Electrophysiology
+uses 0.1 ms steps; terminal chemistry, ion accounting and recording use
+1 ms, and molecular trafficking integrates the contact's calcium signal
+every 10 ms. These are accelerated simulations, not times to biological
+remodeling. The CPU solver works offline without a GPU.
+
+## Performance and acceleration
+
+Open **Performance** (the bars icon in a narrow window). The panel leaves
+playback running. Speed is elapsed model time divided by elapsed wall time;
+rendering FPS counts frames in which the simulation view or plot is drawn,
+not refresh rate. The panel shows which backend actually runs each task.
+No installation, network connection or local server is needed.
+
+- **Auto** compares a direct CPU update, up to six CPU workers and hardware
+  WebGPU. It picks the lowest verified median independently for a 1,000-site
+  spine update and a 1,089-arm sweep, after warm-up. Use **Retest hardware**
+  after changing power settings. Timings include input packing, dispatch
+  and readback where applicable, not the independent CPU comparison. A
+  faster kernel need not give faster playback.
+- **WebGPU** runs the receptor and actin equations in single precision.
+  It keeps each sweep trajectory on the GPU for all 160 updates. Live SNc
+  circuit playback instead waits for every 10 ms molecular boundary.
+  Workgroups and the last compute-pass duration (or round trip without
+  timestamp queries) are app workload measures, not OS GPU utilization.
+- **Multicore CPU** partitions molecular jobs across local Web Workers.
+  In this mode and Auto, **Paired experiments > Run all** can also run
+  independent whole-cell protocols concurrently. Before first use, the
+  workers reproduce an entire short spine trial exactly. Auto compares
+  that parallel trial time with estimated serial time for the same number
+  of trials. This is a proxy, not a timing of all six protocols.
+- **CPU reference** runs the original synchronous double-precision model.
+  The electrical tree, ion balances, single steps, captures, timed advances
+  and circuit pair comparisons use this path regardless of mode. Switching
+  modes does not reset a cell or undo prior rounding; start a new cell for
+  an all-reference recording. Modes are session-local.
+
+**Run 1,089 trials** computes a 33 by 33 PSD-95 versus receptor-insertion
+grid from a copy of the selected circuit contact, or a standard MSN contact
+otherwise. Current molecular parameters and local protein/ATP values are
+held fixed except the two axes (0 to 2 in 1/16 increments). Each isolated
+contact receives a relative calcium input of 0.8 for 200 ms and a kinase
+drive of 0.9 from 400 to 800 ms, with PP1 input 0.4. These are controlled
+signals, not 1,089 electrical cells. The color shows anchored AMPA after
+1.6 s relative to 40% of the AMPA inventory. Inspect a square or export
+the endpoints with **CSV**. The sweep never writes to the live cell.
+
+Full sweep and startup checks use the largest `abs(test-reference) /
+max(1,abs(reference))` over the returned fields. Live playback checks
+one rotating site against the same input on CPU per update; all receptor
+inventories are checked. Worker results must match exactly, WebGPU errors
+must not exceed `5e-5`. This checks local arithmetic, not accumulated
+trajectory error or biological validity. Missing devices, failed checks
+and runtime errors fall back to CPU. An interrupted live update is
+recomputed from its original inputs; late results cannot overwrite it.
 
 ## Six paired experiments
 
@@ -570,8 +671,13 @@ perturbations, receptor dependencies, timed learning, loss and numerical
 behavior under high drive, branch selectivity, spike propagation, GABA output,
 energy loss and recovery, SWC lengths and attachment classes, single-neck
 coupling, spatial exchange, ion and organelle balances, substrate limitation,
-gene delivery, glial pruning and cortical adaptation. They check model
+gene delivery, glial pruning, cortical adaptation, SNc spike propagation,
+transmission blocks, active dendrites and D1/D2 receptor trafficking. They check model
 behavior, not biological validity.
+`check-browser.cjs` uses the isolated offline test browser and checks
+available compute modes, layout and invalid-result fallback. Set
+`REQUIRE_GPU=1` to require real hardware compute and `CHECK_WORKERS=1` to
+require workers and compare all six parallel exports with the bundled CSV.
 See [source notes](sources/evidence.md) for study details and comparisons.
 
 [^1]: [Best, Nijhout and Reed, 2009](https://doi.org/10.1186/1742-4682-6-21) and [computational dopamine metabolism](https://doi.org/10.1371/journal.pone.0002444).
