@@ -34,15 +34,20 @@
   display: flex; justify-content: space-between; font: 12px var(--mono);
   background: linear-gradient(90deg, #0b2233, #36baab, #89e6bf) no-repeat top / 100% 5px; padding-top: 10px
 }
-@media (max-width: 1410px) {
+@media (max-width: 1580px) {
   .tools button span { display: none }
 }
-@media (min-width: 921px) and (max-width: 1090px) {
+@media (min-width: 921px) and (max-width: 1260px) {
   header { gap: 5px }
   .workspaces button { padding-inline: 6px; font-size: 12px }
   .workspaces i { display: none }
   .tools button { padding-inline: 6px }
   #timer { padding-inline: 7px }
+}
+@media (min-width: 921px) and (max-width: 980px) {
+  header:has(.project-name) .transport { margin-left: 0; gap: 5px }
+  header:has(.project-name) #timer { font-size: 12px; border: 0; padding: 0 }
+  header:has(.project-name) #play { min-width: 80px }
 }
 @media (max-width: 630px) {
   #perfPanel article { padding: 12px }

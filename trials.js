@@ -122,15 +122,17 @@ function makeCellTrials() {
     const summary = protocol.metrics.map(([, , mode], i) => [1, 2].map(arm =>
       mode === "peak" ? Math.max(...samples.map(row => row[arm][i])) : samples.at(-1)[arm][i]));
     return { key, type, section: x.name, parent: control.c.nodes[x.parent].name, samples, summary,
-      contact: protocol.fast ? { id: spine.id, resistance: spine.resistance, assumed: spine.neck <= 0.03 } : null };
+      contact: protocol.fast ? { id: spine.id, resistance: spine.resistance, assumed: !spine.observed || spine.neck <= 0.03 } : null };
   }
 
   function csv(results) {
     const lines = ["cell,section,spine,experiment,condition,time_ms,metric,unit,control,altered"];
     for (const result of results) {
       const { title, label, metrics } = protocols[result.key];
+      const name = model.cable.anatomy.geometry(result.type === "L3" ? "l3" : "msn").name;
+      const cell = model.cable.anatomy.synthetic && result.type === "L3" ? name : `${result.type} ${name}`;
       for (const [ms, a, b] of result.samples) {
-        metrics.forEach(([metric, unit], i) => lines.push([result.type === "L3" ? "L3 Feb27n" : `${result.type} WT-P270-20`, result.section, result.contact?.id ?? "",
+        metrics.forEach(([metric, unit], i) => lines.push([cell, result.section, result.contact?.id ?? "",
           title, label, ms, metric, unit, a[i], b[i]].join(",")));
       }
     }

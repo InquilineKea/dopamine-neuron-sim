@@ -6,6 +6,24 @@ dendrite, follow the voltage to the soma, or compare a molecular intervention
 against a matched control. In **SNc -> MSN** a second reconstructed neuron
 drives the dopamine terminal with propagated spikes.
 
+## Trace dopamine
+
+Open **SNc -> MSN**, pick a contact and choose **Trace dopamine** (or start
+with `#pulse`). The default experiment uses seeded vesicles and local 3D
+diffusion. Select **Compare 0 vs 4 um**, then **Run five arms** for two
+paired probes with identical fusion events. Compare probe DA with mean DA,
+inspect phosphorylation, then select the voltage difference at the test
+pulse. CSV includes the input parameters, seed, trial traces, residuals
+and arrival ledger. A seed is one realization, not a population result.
+
+See [rates, data and scope](sources/pathway.md). The versioned terminal and
+field can also be used independently in Node. The numeric extract is checked
+in for offline use; `node sources/prepare-pathway.cjs` reads two pinned
+upstream data blobs with `gh` and only creates a missing extract. It does
+not execute external code. Run `node --test pathway.test.js model.test.js`
+and `node check-trials.cjs`. Only `node build-public.cjs` prepares a public
+bundle; do not publish this research checkout.
+
 Clone this repository or download and extract the ZIP, keeping `sources/`
 beside `index.html`. See the [source and attribution notes](sources/evidence.md)
 for the microscopy, protein structures and ModelDB records. Check the
@@ -83,6 +101,25 @@ uses 0.1 ms steps; terminal chemistry, ion accounting and recording use
 1 ms, and molecular trafficking integrates the contact's calcium signal
 every 10 ms. These are accelerated simulations, not times to biological
 remodeling. The CPU solver works offline without a GPU.
+
+## Public website
+
+Run `node build-public.cjs` from this checkout. It writes a content-addressed
+`snc-msn-dopamine-simulator` folder under `.publish` and prints its location. Use **only
+that folder** as the static site root, never the private checkout or its Git
+history. The deployment contains an explicit list of runtime assets, the
+CC0 structure data and the four credited CC BY figures. The build checks
+figure digests, required assets and the output inventory. Serve over HTTPS
+for WebGPU support on compatible devices.
+
+The root opens the SNc circuit immediately. `#msn`, `#l3`, `#reference`,
+`#circuit`, `#trials`, `#vmat2`, `#proteins`, `#feedback`, `#parkinsons`
+and `#epilepsy` are direct entry points. The public build generates all
+three neuron shapes and spine locations from a fixed seed, uses illustrative
+L3 values (-65 mV rest, -45 mV threshold) without a recorded comparison,
+and sets SNc inward drive to 0.6x for the generated morphology. It does not
+ship the ModelDB extracts or the reference CSV. Do not compare its results
+as if they came from the reconstructed specimens documented here.
 
 ## Performance and acceleration
 

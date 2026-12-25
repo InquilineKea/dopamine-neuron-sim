@@ -26,7 +26,8 @@ function makeStriatum() {
     if (circuit) sample = "msn";
     return {
       type, sample, current: sample === "l3" ? 135 : direct ? 210 : 135, glut: 34, gaba: 16, tonic: 4,
-      circuit, connected: true, sncCurrent: 0, sncNa: 1, sncK: 1, pace: 1, sncCa: 1, sncSK: 1, hcn: 1, sncD2: 1,
+      circuit, connected: true, sncCurrent: 0, sncNa: 1, sncK: 1, pace: circuit && cable.anatomy.synthetic ? 0.6 : 1,
+      sncCa: 1, sncSK: 1, hcn: 1, sncD2: 1,
       pq: 1, nType: 1, nav16: 1, dendNa: 1, kv4: 1, kv7: 1, kir2: 1, cav13: 1, cav3: 1, bk: 1,
       calcineurin: 1, exocytosis: 1, endocytosis: 1, polymerize: 1, sever: 1,
       neck: 1, diffusion: 1, eaat: 1, kir4: 1, microglia: 1, oxygen: 1, glucose: 1,
@@ -290,7 +291,7 @@ function makeStriatum() {
     sim.train = { id, distributed, ms: 0, scale, targets };
   }
 
-  function tick(sim, background = true, current = sim.p.current, sample = null, dispatch = null) {
+  function tick(sim, background = true, current = sim.p.current, sample = null, dispatch = null, pathway = null) {
     const { c, p, t, s, time } = sim;
     if (sim.train) {
       const { ms, id, distributed, scale } = sim.train;
@@ -315,7 +316,8 @@ function makeStriatum() {
     const hz = terminalHz(sim);
     if (sim.dip) sim.dip--;
     if (sim.burst) sim.burst--;
-    sim.flux = chemistry(t, p, hz, 1);
+    // The pulse experiment replaces the terminal, never adds a second source.
+    sim.flux = pathway ? pathway.terminal(sim, hz) : chemistry(t, p, hz, 1);
     if (sim.snc) {
       sim.snc.released += sim.flux.release / 1000;
       if (sim.flux.release > 1 && time - sim.events.da > 30) sim.events.da = time;
@@ -332,6 +334,7 @@ function makeStriatum() {
       if (sample) sample(c);
     }
     cable.metabolism(c, p, s.ip3, s.creb);
+    if (pathway) pathway.signaling(sim);
     if (c.molecular) spines.update(c, p, s, anchor[p.type].pka, dispatch);
     sim.time++;
     while (sim.spikes[0] <= sim.time - 1000) sim.spikes.shift();

@@ -11,3 +11,6 @@ Thumbs.db
 # Keep the documented reference run, not personal experiment exports.
 *.csv
 !Feb27n-paired.csv
+
+# Standalone public builds (never the private repository root).
+/.publish/

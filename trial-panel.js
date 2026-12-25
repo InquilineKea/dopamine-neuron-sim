@@ -3,7 +3,7 @@
 const TrialPanel = (() => {
   const { protocols } = CellTrials;
   const keys = Object.keys(protocols);
-  const reference = { type: "L3", id: 76, title: "L3 Feb27n / Apical G73", results: {} };
+  const reference = { type: "L3", id: 76, defaultContact: Anatomy.synthetic ? null : 1446, results: {} };
   let probe, target, selected, job;
 
   const number = v => Math.abs(v) < 1e-9 ? "0" : Number(v.toPrecision(4)).toString();
@@ -13,8 +13,9 @@ const TrialPanel = (() => {
   function open(startAll = false) {
     const x = sim.c.nodes[map.probe], contact = sim.c.sites?.[map.contact]?.id;
     const picker = $("trialTarget");
-    picker.replaceChildren(new Option(reference.title, "reference"));
-    if (sim.c.sample && x.depth && (sim.p.type !== "L3" || x.id !== 76 || contact !== 1446)) {
+    const g = Anatomy.geometry("l3");
+    picker.replaceChildren(new Option(`${g.name} / ${g.segments[reference.id].name}`, "reference"));
+    if (sim.c.sample && x.depth && (sim.p.type !== "L3" || x.id !== reference.id || contact !== reference.defaultContact)) {
       if (probe?.id !== x.id || probe.type !== sim.p.type || probe.contact !== contact) {
         probe = { type: sim.p.type, id: x.id, contact, results: {} };
       }
@@ -67,7 +68,7 @@ const TrialPanel = (() => {
     let detail = "";
     if (key === "spine" && target.spine) {
       const s = target.spine;
-      detail = ` #${s.id}: ${number(s.resistance)} to ${number(3 * s.resistance)} M\u03a9${s.neck <= 0.03 ? " (assumed width)" : ""}.`;
+      detail = ` #${s.id}: ${number(s.resistance)} to ${number(3 * s.resistance)} M\u03a9${!s.observed || s.neck <= 0.03 ? " (assumed width)" : ""}.`;
     }
     if (key === "ions") detail = ` Parent: ${target.parent}.`;
     $("trialMethod").textContent = p.method + detail;

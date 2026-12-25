@@ -618,7 +618,8 @@ function load(type, preset, sample = $("sample").value) {
   $("structure").hidden = $("trainingPanel").hidden = l3;
   $("anatomicalSpines").hidden = $("inspectSite").hidden = !sample;
   document.querySelector("[data-page=systems]").hidden = !sample;
-  $("assay").querySelector("small").textContent = l3 ? "2 s trial vs Feb27n recordings" :
+  $("assay").querySelector("small").textContent = sample && Anatomy.synthetic ? "2 s trial on simulated anatomy" :
+    l3 ? "2 s trial vs Feb27n recordings" :
     sample ? "2 s on this reconstructed MSN" : "Rheobase sweep & isolated PSPs";
   if (!sample && page === "systems") page = "inputs";
   map.probe = l3 ? 78 : 7;
@@ -638,7 +639,8 @@ function load(type, preset, sample = $("sample").value) {
   length = 0;
   advance(sample ? 200 : 2000);
   $("preset").value = preset;
-  $("cellLabel").textContent = l3 ? "Area 46 \u00b7 Feb27n" : sample ? `${type} \u00b7 WT-P270-20` :
+  $("cellLabel").textContent = sample && Anatomy.synthetic ? `${sim.p.type} \u00b7 Simulated anatomy` :
+    l3 ? "Area 46 \u00b7 Feb27n" : sample ? `${type} \u00b7 WT-P270-20` :
     type === "D1" ? "D1 \u00b7 Direct pathway" : "D2 \u00b7 Indirect pathway";
   $("plasticity").textContent = `Matched cue: ${type === "D1" ? "a D1 burst" : "a D2 dip"}. Try a delay of 0.7 s, then compare with 3 s.`;
   all("[data-type]").forEach(b => b.setAttribute("aria-pressed", b.dataset.type === type));
@@ -748,15 +750,18 @@ function modal(id, title) {
 }
 function specimenAssay() {
   const { p, m } = sim, l3 = p.sample === "l3";
+  const measured = l3 && !Anatomy.synthetic;
   const steps = l3 ? [30, 80, 130, 180, 230, 280, 330] : [100, 200, 250, 300, 350, 400, 500];
-  $("results").innerHTML = `<h3>${l3 ? "Feb27n / L3 prefrontal cortex" : `${p.type} / reconstructed striatal cell`}</h3>
-    <p>${l3 ? "Rhesus, area 46. Recorded rest &minus;62.14 mV, threshold &minus;44 mV. The model uses these anchors and holds the soma at &minus;70 mV for 80 ms before each step. The measured column is the average spike count from this cell. Persistent Na and slow K were tuned against this curve, not independently validated." :
+  $("results").innerHTML = `<h3>${Anatomy.synthetic ? `${p.type} / simulated anatomy` :
+    l3 ? "Feb27n / L3 prefrontal cortex" : `${p.type} / reconstructed striatal cell`}</h3>
+    <p>${Anatomy.synthetic ? "This cell has generated geometry. The following spike counts are simulations, not experimental recordings." :
+      l3 ? `Rhesus, area 46. Recorded rest ${Anatomy.cortical.rest} mV, threshold ${Anatomy.cortical.threshold} mV. The model uses these anchors and holds the soma at &minus;70 mV for 80 ms before each step. The measured column is the average spike count from this cell. Persistent Na and slow K were tuned against this curve, not independently validated.` :
       "The reconstructed cable is not calibrated to Planert. Select MSN &middot; calibrated tree for the original rheobase sweep."}</p>
     <p>Run an independent 2 s step from fresh stores without background input. Modulation is fixed at the start. The live cell is untouched.</p>
-    <table><thead><tr><th>Total current</th>${l3 ? "<th>Recorded</th>" : ""}<th>Simulated spikes</th><th>Trial</th></tr></thead><tbody>
-    ${steps.map((step, i) => `<tr><td>${step} pA</td>${l3 ? `<td>${Anatomy.cortical.spikes[i]}</td>` : ""}
+    <table><thead><tr><th>Total current</th>${measured ? "<th>Recorded</th>" : ""}<th>Simulated spikes</th><th>Trial</th></tr></thead><tbody>
+    ${steps.map((step, i) => `<tr><td>${step} pA</td>${measured ? `<td>${Anatomy.cortical.spikes[i]}</td>` : ""}
       <td id="step-${step}">-</td><td><button data-current="${step}">Run</button></td></tr>`).join("")}</tbody></table>
-    <p>${l3 ? "Coskren et al. (2015), ModelDB 168858. " : ""}Simulation values are predictions of this reduced model, not measurements.</p>`;
+    <p>${measured ? "Coskren et al. (2015), ModelDB 168858. " : ""}Simulation values are predictions of this reduced model, not measurements.</p>`;
   all("[data-current]").forEach(button => button.onclick = () => {
     const current = +button.dataset.current;
     button.disabled = true;
@@ -819,12 +824,14 @@ function exportCSV() {
     rows.push(Object.values(recording[t % capacity]).map(n => typeof n === "number" ? +n.toFixed(5) : n).join(","));
   }
   rows.push("", "parameter_at_export,value", ...Object.entries(sim.p).map(pair => pair.join(",")));
-  downloadCSV(rows.join("\r\n"), `Striatum-${sim.p.sample === "l3" ? "Feb27n" : sim.p.type}-${sim.time}ms.csv`);
+  const cell = Anatomy.synthetic ? `simulated-${sim.p.type}` : sim.p.sample === "l3" ? "Feb27n" : sim.p.type;
+  downloadCSV(rows.join("\r\n"), `Striatum-${cell}-${sim.time}ms.csv`);
 }
 function downloadCSV(text, filename) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
-  link.download = filename;
+  const project = document.querySelector(".project-name")?.dataset.project;
+  link.download = project ? filename.replace(/^Striatum-/, `${project}-`) : filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 5000);
 }
@@ -934,6 +941,7 @@ function captureResponse(kind) {
 }
 Instruments.initialize();
 CircuitPanel.initialize();
+PulsePanel.initialize();
 PerformancePanel.initialize();
 setLayer("v");
 $("probeSite").onchange = () => {
@@ -1091,7 +1099,8 @@ $("preset").onchange = () => load(sim.p.type, $("preset").value);
 $("sample").onchange = () => {
   page = $("sample").value === "circuit" ? "circuit" : "inputs";
   load("D1", "balanced");
-  notice(sim.c.sample === "l3" ? "Feb27n \u00b7 Layer III, rhesus prefrontal cortex" : "New striatal experiment");
+  notice(sim.c.sample === "l3" ? Anatomy.synthetic ? "Simulated prefrontal L3 neuron" :
+    "Feb27n \u00b7 Layer III, rhesus prefrontal cortex" : "New striatal experiment");
 };
 $("play").onclick = toggle;
 $("reset").onclick = () => {
@@ -1164,7 +1173,7 @@ $("plot").onclick = e => {
 $("plot").onpointerleave = () => { hover = null; graph(); };
 $("window").onchange = graph;
 document.addEventListener("keydown", e => {
-  if ($("modal").open || $("perfPanel").open || !$("still").hidden) return;
+  if ($("modal").open || $("pulsePanel").open || $("perfPanel").open || !$("still").hidden) return;
   if (e.key === "Escape" && document.querySelector(".full")) $("expand").click();
   if (e.code === "Space" && !e.repeat && e.target === document.body) {
     e.preventDefault(); toggle();
@@ -1177,9 +1186,11 @@ for (const event of ["input", "change", "click", "pointerdown", "keydown"]) {
   }, true);
 }
 window.addEventListener("resize", () => { Acceleration.flush(); render(); });
+const startCircuit = ["#circuit", "#pulse"].includes(location.hash) || (!location.hash && Anatomy.synthetic);
 load("D1", "balanced", ["#l3", "#trials"].includes(location.hash) ? "l3" : location.hash === "#reference" ? "" :
-  location.hash === "#circuit" ? "circuit" : "msn");
-tab(location.hash === "#vmat2" ? "vesicles" : location.hash === "#circuit" ? "circuit" : "inputs");
+  startCircuit ? "circuit" : "msn");
+tab(location.hash === "#vmat2" ? "vesicles" : startCircuit ? "circuit" : "inputs");
+if (location.hash === "#pulse") PulsePanel.open();
 if (location.hash === "#trials") {
   chooseProbe(76);
   TrialPanel.open(true);

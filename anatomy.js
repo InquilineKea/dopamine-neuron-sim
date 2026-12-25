@@ -2,6 +2,7 @@
 
 function makeAnatomy() {
   const traces = typeof module === "undefined" ? CellTraces : require("./sources/traces.js");
+  const synthetic = traces.synthetic === true;
   const spines = typeof module === "undefined" ? SpineDynamics : require("./spine-dynamics.js");
   const cache = {};
   const types = ["Stubby", "Mushroom", "Thin"];
@@ -67,7 +68,7 @@ function makeAnatomy() {
     }
     const records = l3 ? traces.spines.map(([id, swc, type, x, y, z, head, neck, a, b, c]) => {
       const tip = center([x, y, z]), foot = center([a, b, c]);
-      return { id, node: index.get(swc), type, tip, foot, head, neck, observed: true };
+      return { id, node: index.get(swc), type, tip, foot, head, neck, observed: !synthetic };
     }) : [];
     const extent = Math.max(...[...byId.values()].map(p => Math.hypot(...p.xyz)));
     // Adjacent extracellular shells can be close in space while far apart
@@ -81,8 +82,9 @@ function makeAnatomy() {
         if (separation < 25) neighbors.push({ i, j, separation });
       }
     }
+    const name = synthetic ? `Generated ${l3 ? "L3" : "MSN"}` : l3 ? "Feb27n" : "WT-P270-20";
     return cache[key] = { key, l3, paths, segments, length, surface, extent, records,
-      roots: root.children.length, name: l3 ? "Feb27n" : "WT-P270-20", vertices: byId.size, neighbors };
+      roots: root.children.length, name, vertices: byId.size, neighbors };
   }
 
   function makeSite(data, i) {
@@ -172,7 +174,7 @@ function makeAnatomy() {
     return chosen;
   }
 
-  return { geometry, types, cortical, point, distance, populate, resize, remove, targets };
+  return { geometry, types, cortical, point, distance, populate, resize, remove, targets, synthetic };
 }
 const Anatomy = makeAnatomy();
 if (typeof module !== "undefined") module.exports = Anatomy;

@@ -1,0 +1,140 @@
+"use strict";
+
+// Build only from this allowlist. Never copy the research tree, git history,
+// specimen traces, recording exports or the source-preparation scripts.
+const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
+const makeCells = require("./public-cells.cjs");
+
+const project = "snc-msn-dopamine-simulator";
+const styles = ["style", "atlas", "feedback", "cell", "reconstruction", "trials", "circuit", "pulse", "performance"];
+const scripts = [
+  "channels", "nigra", "spine-dynamics", "anatomy", "homeostasis", "systems", "cable", "model",
+  "release-field", "dopamine-pathway", "pulse-trace", "pulse-panel",
+  "cell-map", "reconstruction", "neuron", "terminal", "sources/backbones", "sources/feedback-structures",
+  "molecules", "feedback", "tissue", "instruments", "trials", "molecular-batch", "spine-gpu",
+  "compute-workers", "acceleration", "performance-panel", "trial-panel", "circuit-panel", "app"
+];
+const figures = [
+  "PMC3771259.1-BMRI2013-960126.002.jpg", "PMC7090224.1-fncel-14-00053-g0001.jpg",
+  "PMC8357756.1-401_2021_2329_Fig4_HTML.jpg", "PMC9516394.1-fnins-16-948523-g001.jpg"
+];
+const hash = data => crypto.createHash("sha256").update(data).digest("hex");
+const read = name => {
+  const file = path.join(__dirname, name);
+  assert(fs.lstatSync(file).isFile(), `Expected a regular file: ${name}`);
+  return fs.readFileSync(file);
+};
+
+function publicHTML() {
+  let html = read("index.html").toString();
+  function replace(pattern, text) {
+    const next = html.replace(pattern, text);
+    assert.notEqual(next, html, `Public template changed: ${pattern}`);
+    html = next;
+  }
+  replace(/<title>.*<\/title>/, `<title>SNc&ndash;MSN Dopamine Simulator</title>
+  <meta name="description" content="Stimulate a dopamine neuron, compare D1 and D2 signaling, and explore synaptic plasticity in your browser. Simulated anatomy for educational use.">
+  <link rel="icon" href="data:,">`);
+  replace(/^      Striatum$/m,
+    `      <span class="project-name" data-project="${project}">SNc&ndash;MSN <small>Dopamine Simulator</small></span>`);
+  replace(/<script defer src="sources\/traces\.js"><\/script>\s*<script defer src="sources\/nigra-trace\.js"><\/script>/,
+    '<script defer src="public-cells.js"></script>');
+  replace("Nigrostriatal circuit</h1>", "Simulated SNc &rarr; MSN</h1>");
+  replace("Mouse SNc and MSN reconstructions.", "Generated SNc and MSN models.");
+  replace("Mouse MSN &middot; 3D", "Simulated MSN &middot; 3D");
+  replace("Rhesus &middot; Area 46 &middot; Glutamatergic", "Simulated L3 &middot; Glutamatergic");
+  replace("What is reconstructed?", "What is simulated?");
+  replace(/<p>Mouse SNc:.*<\/p>/,
+    "<p>Both 3D trees are generated, not traced specimens. They are drawn at separate scales. Drag to rotate and click a branch to inspect.</p>");
+  replace(/<p><b>SNc &rarr; MSN<\/b>.*<\/p>/,
+    "<p><b>Simulated anatomy.</b> This public edition generates its own neurons, spines and connections. It does not include individual specimen reconstructions or voltage recordings. Select +300 pA to stimulate the dopamine neuron, then compare Spikes and DA. These experiments are educational models, not medical predictions.</p>");
+  replace(/<p>Choose <b>Mouse MSN<\/b>.*<\/p>/,
+    "<p>Choose a striatal MSN or prefrontal L3 pyramidal cell. Drag to rotate, Shift-drag to pan. The simulated MSN releases GABA and the L3 neuron releases glutamate.</p>");
+  replace(/<p>The MSN uses simulated contacts\..*<\/p>/,
+    '<p>Protein coordinates and microscopy are experimental, not generated anatomy. See <a href="sources/evidence.md" target="_blank" rel="noopener">figure credits, licenses and structure sources</a>.</p>');
+  replace("the D1 mouse reconstruction", "the simulated D1 MSN");
+  replace("Specimen data &amp; model limits", "Sources &amp; model limits");
+  assert(!/Feb27n|WT-P270|ModelDB|traces\.js|nigra-trace/i.test(html));
+  return html;
+}
+
+function build() {
+  const files = new Map();
+  for (const name of [...styles.map(s => s + ".css"), ...scripts.map(s => s + ".js")]) {
+    files.set(name, read(name));
+  }
+  const html = publicHTML();
+  // Include H01-derived dimensions only. Never copy the research data script.
+  const data = JSON.parse(read("sources/pathway-data.js").toString().match(/^const PathwayData = (.*);$/m)[1]);
+  const allowed = ["lean", "lab", "geometry", "rates", "initial", "basis", "h01"];
+  const extract = JSON.stringify(Object.fromEntries(allowed.map(key => [key, data[key]])));
+  assert.equal(hash(extract), "4505e26cadc53262ce88f639240f33df7024dc49cf9f0b5b11badeeede77a37c");
+  files.set("sources/pathway-data.js", Buffer.from(`const PathwayData = ${extract};\n`));
+  files.set("sources/pathway.md", read("sources/pathway.md"));
+  files.set("index.html", Buffer.from(html));
+  files.set("public-cells.js", Buffer.from(`"use strict";\n${makeCells}\nconst { cells: CellTraces, nigra: NigraTrace } = makeCells();\n`));
+  const assets = [...html.matchAll(/<(?:link|script)\b[^>]*(?:href|src)="([^"]+)"/g)].map(m => m[1]);
+  for (const asset of assets) assert(asset === "data:," || files.has(asset), `Missing or unreviewed asset: ${asset}`);
+
+  const evidence = read("sources/evidence.md").toString();
+  function section(start, end) {
+    const i = evidence.indexOf(start), j = evidence.indexOf(end, i);
+    assert(i >= 0 && j > i, `Missing credits: ${start}`);
+    return evidence.slice(i, j);
+  }
+  const credits = section("## Human microscopy", "## Feedback and postsynaptic") +
+    section("### Additional wwPDB data", "## Minimum step current");
+  files.set("sources/evidence.md", Buffer.from(credits));
+  for (const file of figures) {
+    const data = read("sources/" + file);
+    assert(credits.includes(`${file.split("-")[0]}  ${hash(data)}`), `Unverified figure: ${file}`);
+    files.set("sources/" + file, data);
+  }
+  files.set(".nojekyll", Buffer.alloc(0));
+  files.set("README.md", Buffer.from(`# SNc-MSN Dopamine Simulator
+
+[Launch the simulator](https://inquilinekea.github.io/${project}/) or open index.html locally.
+
+Explore how a substantia nigra pars compacta (SNc) neuron releases dopamine
+and how a striatal medium spiny neuron (MSN) responds through D1 or D2 signaling.
+Press **+300 pA** to stimulate the SNc
+neuron and switch between Spikes and DA. Try Pair + compare to observe changes in
+the selected spine. No installation or uploads are needed.
+
+Choose **Trace dopamine** (or open #pulse) to run four controlled trials of
+quantal release and spatial diffusion. See [pathway sources and limits](sources/pathway.md).
+
+This public edition uses procedurally generated neurons and spine positions, not
+specimen reconstructions. The SNc inward pacemaker drive defaults to 0.6x for
+this geometry. L3 rest and threshold are model assumptions. All experiment
+results are simulated, not patient measurements or medical guidance.
+
+See [microscopy credits, licenses and protein sources](sources/evidence.md).
+`));
+  for (const [name, bytes] of files) {
+    if (!name.endsWith(".jpg")) {
+      assert(!/C:[/\\]Users[/\\]|file:\/\/|github_pat_|ghp_[A-Za-z0-9]{30}|BEGIN .*PRIVATE KEY/.test(bytes.toString()),
+        `Unexpected private content: ${name}`);
+    }
+  }
+  const fingerprint = hash([...files].map(([name, data]) => `${hash(data)} ${name}`).join("\n"));
+  const dir = path.join(__dirname, ".publish", fingerprint.slice(0, 16), project);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(path.join(dir, "sources"), { recursive: true });
+    for (const [name, bytes] of files) fs.writeFileSync(path.join(dir, name), bytes, { flag: "wx" });
+  }
+  // Never reuse an output directory if anything was added or changed.
+  const expected = [...files.keys(), "sources"].sort();
+  assert.deepEqual(fs.readdirSync(dir, { recursive: true }).map(s => s.replaceAll("\\", "/")).sort(), expected);
+  for (const [name, bytes] of files) {
+    const file = path.join(dir, name);
+    assert(fs.lstatSync(file).isFile() && bytes.equals(fs.readFileSync(file)), `Changed output: ${name}`);
+  }
+  return { dir, fingerprint, files: files.size, bytes: [...files.values()].reduce((n, b) => n + b.length, 0) };
+}
+
+if (require.main === module) console.log(build());
+module.exports = build;
