@@ -1,0 +1,13 @@
+# Local settings and browser output
+.env
+.env.*
+.vscode/
+.idea/
+node_modules/
+*.log
+Thumbs.db
+.DS_Store
+
+# Keep the documented reference run, not personal experiment exports.
+*.csv
+!Feb27n-paired.csv

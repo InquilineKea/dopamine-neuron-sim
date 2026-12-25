@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.jpg binary
+*.csv text eol=crlf
+Feb27n-paired.csv linguist-generated=true
+sources/traces.js linguist-generated=true
+sources/backbones.js linguist-generated=true
+sources/feedback-structures.js linguist-generated=true
