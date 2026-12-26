@@ -1,0 +1,345 @@
+# Phase 2: persistent capture, redox turnover and tonic input
+
+**Decision: keep the sweep on hold.** [Current gates](calibrated/pilot.json)
+use only the new `calibrated/` spatial and stress runs. The separately
+named `phase1Historical` section is the original 64-arm diagnosis, not
+a rerun with capture. `results/` is frozen pre-upgrade data. The directory
+name `calibrated` refers to literature anchors, not a fitted neuron.
+
+For the browser, open `index.html#pulse` on a D1 MSN. Compare capture
+on/off at the same seed. Under **Enzymes & oxidative damage**, choose an
+active NQO1 fraction or retain variant/FAD feedback, change GSH turnover,
+cysteine supply or competing rates, then rerun. Redox pools, 1 ms DA
+percentiles, kinase integrals and 10/30 min retention are available in CSV.
+The 9 um browser field and 20 um periodic pilot remain distinct. They
+share capture and redox kernels, not geometry, receptor constants or ATP
+units. See [parameter sources and assumptions](../sources/pathway.md).
+
+## Current pilot
+
+- **Capture:** the 20 um pilot uses the same local calcium replay and
+  same-tag, tonic-only controls. At nominal DAT in regime 1 (seed 42),
+  the target retained +0.026108 percentage points of anchored AMPA after
+  30 min. The untagged neighbor retained approximately zero; the tagged
+  neighbors at 2, 4 and 8 um retained 0.005872, 0.002020 and 0.000787 pp.
+  Target minus strongest competitor was 0.017231 pp at 10 min and
+  0.020236 pp at 30 min (0.020229 pp on the finer mesh). This is above
+  the numerical screen, not evidence the difference is biologically
+  detectable. Conditional information remains unestimated.
+- **Independent timing check:** `capture.cjs` replays ten EPS inputs
+  at 10 Hz. A separate assumed DA transient uses ten 0.5 uM increments
+  at 30 Hz with 35 ms decay. The strongest 30 min AMPA change was
+  +0.0936 pp at 1 s, versus +0.0740 pp at 0.6 s, +0.0042 pp at zero
+  delay and <0.000001 pp at -1 or +5 s. The peak **misses** the
+  [0.6 s spine-enlargement peak](https://pmc.ncbi.nlm.nih.gov/articles/PMC4225776/).
+  Different endpoint and protocol: no imposed postsynaptic AP triplets or
+  full repeated uncaging protocol. No fit of AMPA magnitudes to spine
+  volume. Blocking translation, PKA, CaMKII or glutamate independently
+  eliminated captured scaffold. The tag and protein decay constants
+  transfer hippocampal timing, not measured striatal lifetimes.
+- **Tonic DA:** the uniform 10.2 nM bath contributes constant matched
+  source and sink J(B). The 3D solver integrates excess x with
+  `J(B+x)-J(B) = Vmax * Km * x / ((Km+B)*(Km+B+x))`. All incremental
+  removal goes into the spatially assigned terminal. Bath turnover
+  belongs to the external population, not the eight-terminal ATP bill.
+  At nominal DAT the healthy target median was 10.203 nM and P99.5/P50
+  was 28.43, versus ~222,144 in the earlier near-empty cube. The median
+  is constrained by the bath, not an independent prediction. Healthy
+  0.5x/1x/2x DAT ratios were 28.96/28.43/26.72, and D2 threshold reaches
+  were 7.5/6.9/6.5 um. D1 reach remained 1.4 um.
+- **Energy:** with mitochondrial damage feedback off, 1x vs 2x VMAT2
+  reached 2648.608 vs 2583.382 uM ATP. At 1 h drift still exceeded
+  1e-6 uM/600 s because thiols changed slowly. Both arms first met that
+  tolerance together at 46,200 s of resting simulation. Separately
+  setting oxidation to zero gave 2648.589 vs 2583.372 uM after 1 h.
+
+### Repeated bursts
+
+Four-hour matched pilots, WT scale 1, DAT 1, 20 ms terminal steps.
+Damage is mean cumulative uM equivalents per terminal. GSH is mean
+reduced GSH in the 5% arm, not GSH + 2 GSSG.
+
+| Regime | WT / 5% quinone | 5% / WT ratio | 5% DOPAL | GSH initial -> final (uM) |
+|---|---:|---:|---:|---:|
+| 1 healthy | 1.394975 / 1.394996 | 1.000015 | 7.11425 | 2000 -> 1975.75 |
+| 2 thiol limited | 2.091971 / 2.092019 | 1.000023 | 7.11882 | 1000 -> 981.88 |
+| 7 high duty | 3.613229 / 3.613298 | 1.000019 | 7.42117 | 1400 -> 1357.23 |
+
+Neither time to half GSH nor time to twofold quinone divergence was
+observed. Halving dt in regime 7 gave 1.0000191 for the ratio, but
+changed absolute quinone damage by ~0.44%, much more than the arm
+difference. Do not interpret its last digits as biological precision.
+These are 9,000 repeats of the reduced return-kernel approximation
+described below, not continuous four-hour 3D solves. Short-run return
+errors were 0.11-0.62% L1. Direct coupled absolute mass errors were
+<2.7e-10 molecules. Long-run relative errors were <5e-15; absolute
+errors were about 1e-6 molecules, not <1e-9.
+
+The shared QC network makes DAQ interception by GSH, ascorbate, free
+cysteine and protein very fast compared with cyclization. In regime 7
+WT reduced 0.004374 uM aminochrome vs 0.000220 at 5%, but most adducts
+arise upstream. Catalytic turnovers can exceed cyclization because
+leukoaminochrome can reoxidize. The basal loss budget matters: regime 7
+at 5% exported 49.55 uM GSH conjugates. Gross synthesis was 430.77 uM,
+but only 7.38 uM remained after basal turnover. Net replacement was
+14.9%, not gross synthesis divided by conjugation.
+
+In regime 2 halving reserve also halves the assumed synthesis demand.
+The 0.0275 uM/s import cap was not binding at the endpoint. In a
+separate one-hour, no-spike test with a **fixed 2 mM reserve**, halving
+only the cap lowered free cysteine from 50 to 30.69 uM and final GSH
+from 1993.82 to 1959.15 uM. Varying only the tracer time constant
+from 11 to 15 h gave 181.82 to 133.33 uM gross synthesis. These are
+model sensitivities, not terminal-specific measurements or PD predictions.
+
+### Reproduce the new pilot
+
+From the repo root, Node 23.6, no dependencies. Scripts print to stdout;
+the labels show which `calibrated/` records were supplied to the gate reader.
+The gate reader checks the saved arms, runs resting ATP controls and never
+starts an optimization.
+
+```bash
+node --permission --allow-fs-read=. --test --experimental-test-isolation=none phase2/pilot.test.cjs pathway.test.js model.test.js
+node --permission --allow-fs-read=. phase2/capture.cjs  # timing.ndjson
+node --permission --allow-fs-read=. phase2/turnover.cjs # turnover.ndjson
+for r in 1 7; do
+  for d in 0.5 1 2; do node --permission --allow-fs-read=. phase2/spatial.cjs "$r" "$d" 1; done # pde-R-D-1
+  node --permission --allow-fs-read=. phase2/spatial.cjs "$r" 1 0.5 # pde-R-1-0.5
+done
+for r in 1 2 7; do node --permission --allow-fs-read=. phase2/exposure.cjs "$r" 20; done # regime-R
+node --permission --allow-fs-read=. phase2/exposure.cjs 7 10 # refined-7
+node --permission --allow-fs-read=. phase2/gates.cjs # pilot.json
+```
+
+---
+
+# Historical pilot before capture, turnover and tonic input
+
+The following sections describe the archived `results/` data. Re-running
+the spatial and exposure commands now runs the revised equations.
+
+Private SNc-MSN simulator, `main` at `acb5b22` plus local changes. No new
+packages, no deployment. These are numerical experiments, not observations
+of human neurons. The reduced cellular pathways and synthetic terminal
+coordinates are not a validated model of P187S carriers.
+
+**Decision:** ATP pricing passes. The stress and persistence gates fail.
+There is no measured tipping time or meaningful stabilized weight to rank.
+`results/pilot.json` gives the decision and numeric comparisons. Do not use
+the earlier radial or acute PKA decoder as an estimate of persistent bits.
+
+## 1. What inverted the Phase 1 result?
+
+`preflight.cjs` replays the original public build (hash checked), not the
+private morphology. Same 16 seeds in both nine-arrival schedules, with and
+without cortical input: 64 arms. Native voltage, AMPA and PKA matched the
+saved Phase 1 rows exactly. Medians:
+
+| Readout | Spaced | Burst |
+|---|---:|---:|
+| Glu-dependent PKA, integrated activity s | 0.00114469 | 0.00154207 |
+| Glu-dependent CaMKII, integrated activity s | 0.481978 | 0.482003 |
+| AMPA, % initial before probe | 83.7644 | 83.8681 |
+| Input gain at probe | 1.03120 | 1.00877 |
+| Actual AMPA test conductance, nS | 8.64236 | 8.46457 |
+| Native soma response, mV | 4.88549 | 4.82382 |
+| Fixed-gain soma response, mV | 4.79391 | 4.79692 |
+| AMPA, % initial at 10 / 30 min | 100.0052 / 100.0052 | 100.0052 / 100.0052 |
+
+Each activity contrast is the within-seed train minus no-train integral.
+The cable multiplies the incoming AMPA and NMDA stimulus by an acute
+whole-cell gain before receptor efficacy acts. The smaller burst gain
+overwhelmed the small increase in anchored receptors. Fixing just the
+stimulus gain at one on a clone gives higher burst voltage in 15/16
+trials, compared with lower native burst voltage in 15/16. Exactly 14/16
+seeds flip sign; one stays higher and one stays lower. This intervention
+does not clamp voltage, channels, or local geometry.
+Both tests subtract a no-test clone over 50 ms; neither is an LTP assay.
+
+Without training, burst-arm AMPA was 98.84%, so initialization drift alone
+cannot explain 83.87%. Calcineurin increases endocytosis and unbinding and
+acts via Rho/cofilin on actin and slots. Disabling its trafficking-layer
+contribution ONLY, replaying the same local kinase, calcium, energy and
+protein time courses, gave 106.19% spaced and 106.29% burst. This is an
+ablation, not a proposed biological correction. The native pathway is intact.
+
+The browser's Trace dopamine comparison now separates input gain, native
+and fixed-gain tests, acute kinase integrals and washout. Washout starts
+immediately before the probe, omits the probe, relaxes residual calcium,
+uses the 1 ms kinase and 10 ms trafficking clocks, and clamps dopamine to
+the pre-trial bath and ATP and protein availability to one. This is an
+isolated spine, not 30 min of whole-cell replay. The initialized 40% PSD
+fraction is not a resting steady state. Compare to no-train controls, not
+100%. The largest paired AMPA difference at 10/30 min was below 1e-10
+percentage points. In this model the kinase/actin/slot signals relax and no
+separate long-lived tag capture or protein stabilization maintains the change.
+Do not force a positive weight by disabling depression or integrating PKA.
+
+## 2. Spatial checks, not an optimization
+
+The new research pilot is separate from the browser's original 9 um cube.
+`tissue.cjs` evolves a 20 um periodic cube, alpha 0.21, D* 310 um^2/s
+(rounded, tortuosity already included), Km 0.2 uM, Vmax 4.5 times DAT uM/s.
+Separable periodic heat-kernel steps advance 3D molecule counts; local
+Michaelis-Menten loss with frozen coefficients is integrated exponentially.
+The eight active sites (of 32 hypothetical varicosities) lie on a regular
+periodic lattice. Each owns its nearest-voxel DAT territory, not a measured
+uptake shell. Only active sites are simulated. The synthetic spacing and
+uniform DAT field are assumptions, not observed SNc-MSN co-registration.
+
+Reconstructed SNc cable schedules: 200 ms warm-up, +125 pA for 150 ms or
++300 pA for 280 ms from 400 ms, 7 or 13 distal arrivals in 1.6 s.
+Seed 42, p=0.06 per site per arrival, 10,000 molecules times current vesicle
+fill, 12-packet capacity and 80% initial fill. `cmol=0.0016605`: one full
+packet in 1 um^3 of tissue gives 79.07 uM extracellularly. The analytic
+3D point solution is sampled every 2 us for the first ms; overlapping new
+packets sum over the prior field. At 1 ms each packet enters the grid once
+as a normalized Gaussian and is charged DAT clearance. The background
+within that first ms is held constant. No point deposition at the receptor.
+Point-source reference: [Rice & Cragg](https://pmc.ncbi.nlm.nih.gov/articles/PMC2879278/);
+not all pilot parameter values are theirs.
+
+The original trilinear probe underestimated the 0.6 um free-field value
+by 33% at handoff. The corrected log-quadratic interpolation on positive
+stencils reduced the maximum sampled 1-10 ms free-field error to 0.12%
+or less at 0.2, 0.6, 1 and 1.5 um on the 1 um mesh. Refining to 0.5 um
+changed the nominal-DAT PKA contrast by <0.1% in the two direct pilots.
+Full-cycle global absolute mass residual was <3.1e-10 molecules across
+eight pilots. Both mesh sizes use the same 1 ms DAT split; this does NOT
+establish temporal convergence of the DAT solver.
+
+| DAT multiplier | Screening length, um | D1 / D2 reach, um | Healthy target P99.5/P50 |
+|---:|---:|---:|---:|
+| 0.5 | 5.249 | 1.4 / 5.9 | 3,032 |
+| 1 | 3.712 | 1.4 / 5.7 | 222,144 |
+| 2 | 2.625 | 1.4 / 5.4 | 1.03e9 |
+
+`ellDAT=sqrt(D* Km/Vmax)` is a length, not dimensionless. Reach is the
+contiguous +x extent where the temporal peak reaches Kd at 0.1 um intervals,
+not half kinetic occupancy or a spherical average. Percentiles use 1 ms
+samples, not the sub-ms peak. This short trial has no sustained background:
+the healthy nominal median is just 1.25e-6 uM. The huge ratios thus reflect
+an almost zero denominator, NOT a physiological peak-to-tonic estimate.
+
+`spatial.cjs` replays the same private MSN contact's modeled calcium trace
+at tagged probes (five EPS inputs at 20 ms intervals), and no-train calcium
+at the untagged neighbor. D1/D2 binding Kd is 1.5/0.02 uM and assumed kon
+10/25 per uM per s. Kinetic D1 occupancy drives the existing cascade
+directly, without a second binding filter. The separate eligibility score
+integrates occupancy times a calcium-driven trace (1 s decay); it is NOT a
+new AMPA source. Each readout subtracts the same tag with DA absent.
+Contrast = target minus the maximum of untagged and all off-target probes.
+
+Healthy, 1 um, nominal DAT: target and untagged at 0.6 um both reached
+17.94% D1 occupancy. Only the tagged spine had an eligibility signal.
+Other tagged probes were at 2, 4 and 8 um. PKA and CaMKII contrasts were
+6.16e-6 and 1.41e-7 activity s. At 10 and 30 min of DA-free washout all
+spatial contrasts were below 4e-12 percentage points in magnitude.
+`information=null` means not estimated, not zero. Do not decode molecular
+roundoff. A conditional-information analysis needs balanced target swaps,
+independent trials and a justified readout noise model.
+
+## 3. Energy and redox pilot
+
+`terminal.cjs` uses 0.18 um^3 per bouton, 70% cytosol. The pilot rescales
+selected existing tissue rates to a cytosolic reference volume; it does
+not import a calibrated intracellular concentration model. Vmax, oxidative
+hazards, thiol turnover, calcium/AP loads, injury feedback, supply and
+maintenance coefficients are assumptions. No patient kinetics were fitted.
+
+- ATP: 2 H+ per loaded DA / 2.5 H+ per ATP, plus a 7.5 uM/s H+ leak
+  times VMAT2. DAT costs 2/3 ATP. Local AP Na/K costs 2 uM per arrival
+  with 5 uM Ca entry, 60 ms clearance, PMCA/NCX/SERCA shares 50/25/25%
+  priced at 1/1/0.5 ATP per Ca. Maintenance depends on VMAT2, ALDH,
+  GSH target and WT NQO1 capacity. Supply is ADP-limited; mitochondrial
+  loss and DOPAL-to-VMAT2 feedback can be disabled. This is not the
+  full axonal or postsynaptic energy bill or explicit pH dynamics.
+- At rest without damage feedback, 3,600 s, dt=10 ms, 1x vs 2x VMAT2:
+  **2649.821 vs 2584.593 uM ATP** (-2.46%); change over the last 600 s
+  <1e-6 uM. The leak alone costs 10,800 vs 21,600 uM ATP over that hour.
+- Export consumes one GSH irreversibly; rebuilding one GSH spends 2 ATP
+  and is limited by cysteine supply. GPx and GR preserve GSH+2GSSG.
+  GR and NQO1 each spend one NADPH per reduction; NQO1 uses no GSH.
+  A competing one-electron cycle returns the carbon to quinone, spending
+  reducing equivalents and adding peroxide. DOPAL and quinone adduction
+  are separate cumulative, non-repaired sinks here, not disease scores.
+
+Four hours = 9,000 repeats of the seed-42 schedule. The long pilot uses a
+**reduced spatial return model**, not 14.4 million full 3D updates per arm.
+It uses the 3D solver's single 8,000-molecule pulse response, translated
+by cube symmetry and scaled by each actual debited packet; rotate sites
+each cycle to balance the load. Residual mass stays extracellular. This
+omits nonlinear DAT competition between packets and dependence of the
+normalized return profile on fill. Relative L1 errors of shell flux vs
+the direct short runs were 0.11-0.58%, not a bound on long-run error.
+Long-run relative DA errors were <5e-15; absolute residuals reached
+about 9e-7 molecule, NOT <1e-9 absolute over four hours. The strict
+absolute tolerance is tested on the directly coupled solver only.
+
+| Regime | Low/WT D_quinone at 5 min | At 4 h | 4 h WT / low D_quinone, uM | Low D_DOPAL, uM |
+|---|---:|---:|---:|---:|
+| 1: healthy | 1.03286 | 1.00292 | 0.80095 / 0.80328 | 7.14403 |
+| 2: half GSH and cysteine cap | 1.03414 | 1.00415 | 1.44406 / 1.45006 | 7.14630 |
+| 7: 70% GSH, 80% VMAT2, 2x iron, high duty | 1.03368 | 1.00341 | 2.24426 / 2.25190 | 7.42736 |
+
+`holo=.05` vs `1`, basal WT scale and DAT both 1. Healthy similarity is
+screened at +/-5%, a pilot convention, not a statistical equivalence test.
+No arm crossed half its initial GSH or twice matched WT mean D_quinone.
+Null times are right-censored at four hours. Check every integration step
+for thiol depletion and first-second divergence, then each second for
+divergence. Halving dt from 20 to 10 ms in regime 7 gave 1.003403 vs
+1.003405 at 4 h; absolute low-arm DOPAL changed by about 1.34%.
+
+Why no delayed separation? In 2 and 7 the mean export rates were 0.00234
+and 0.00509 uM/s vs caps of 0.05 and 0.1. Synthesis replaced essentially
+all exports. Even the cumulative exported amounts were only 3.37% and
+5.24% of initial GSH. The assumed protein-trapping hazard (2/s) also
+exceeds maximal WT DAQ reduction at low substrate (0.2/s), with faster
+competing sinks. The variation is not evidence against an effect in vivo.
+`Da=mean(k_eff)*0.35^2/D_Q` uses terminal effective rate at the end and
+assumed D_Q=206 um^2/s; `saturation=max(DAQ)/Km_Q` uses assumed Km_Q=1 uM.
+In regime 7 Da was 1.08e-4 WT vs 5.40e-6 low; saturation was <0.0014.
+These are assumption diagnostics, not a spatial intracellular simulation,
+proof in Lean, or validation against `LeanBio.Multiscale.RedoxCell`.
+
+P187S/rs1800566 impairs FAD binding, stability and catalytic function.
+[Protein turnover](https://molpharm.aspetjournals.org/article/S0026-895X(24)12836-2/abstract)
+reported 1.2 h vs >18 h in cell lines, not a 20S-specific lifetime in
+human terminals. [Recombinant enzyme](https://pmc.ncbi.nlm.nih.gov/articles/PMC4612375/)
+and [fibroblast activity](https://pmc.ncbi.nlm.nih.gov/articles/PMC2363567/)
+do not specify neuronal holoenzyme fractions. The scenario multiplier
+is effective capacity, not an individual's genotype, PD risk, or evidence
+of rescue. The full 5 x 3 x 7 holo/WT/stress matrix and Pareto overlays
+were not launched. Before considering them, independently constrain
+turnover and GSH export/synthesis, validate the sustained DAT background,
+and test spine persistence against time-resolved paired and unpaired
+measurements, e.g. [Yagishita et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC4225776/).
+
+## Reproduce locally
+
+Node 23.6, Git Bash, from the simulator root. These commands print data
+to stdout. `results/` contains the frozen outputs. `preflight.cjs` needs
+the previously tested local `.publish/d87b15f99165c2fd` build, not a new
+build; the other pilots do not. No downloads. `gates.cjs` reads the frozen
+rows and reruns the ATP check; it never launches the matrix.
+
+```bash
+node --permission --allow-fs-read=. --test --experimental-test-isolation=none phase2/pilot.test.cjs pathway.test.js model.test.js
+node --permission --allow-fs-read=. check-trials.cjs
+for n in {9..23..2}; do node --permission --allow-fs-read=. phase2/preflight.cjs "$n" "$((n+1))"; done
+for r in 1 7; do
+  for dat in 0.5 1 2; do node --permission --allow-fs-read=. phase2/spatial.cjs "$r" "$dat" 1; done
+  node --permission --allow-fs-read=. phase2/spatial.cjs "$r" 1 0.5
+done
+for r in 1 2 7; do node --permission --allow-fs-read=. phase2/exposure.cjs "$r" 20; done
+node --permission --allow-fs-read=. phase2/exposure.cjs 7 10
+node --permission --allow-fs-read=. phase2/gates.cjs
+```
+
+`control-N` holds seeds N and N+1 after multiplicative mapping.
+`pde-REGIME-DAT-DX` is the corrected direct solver; `spatial-*` and
+`mesh-*` are earlier trilinear controls, excluded from gates. `regime-N`
+and `refined-7` hold WT then low-capacity long-run summaries with time
+checkpoints. Short spatial and long injury records are separate and
+must not be silently combined into a single optimization point.

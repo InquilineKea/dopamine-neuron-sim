@@ -12,7 +12,7 @@ const project = "snc-msn-dopamine-simulator";
 const styles = ["style", "atlas", "feedback", "cell", "reconstruction", "trials", "circuit", "pulse", "performance"];
 const scripts = [
   "channels", "nigra", "spine-dynamics", "anatomy", "homeostasis", "systems", "cable", "model",
-  "release-field", "dopamine-pathway", "pulse-trace", "pulse-panel",
+  "release-field", "redox-kinetics", "dopamine-pathway", "pulse-trace", "pulse-panel",
   "cell-map", "reconstruction", "neuron", "terminal", "sources/backbones", "sources/feedback-structures",
   "molecules", "feedback", "tissue", "instruments", "trials", "molecular-batch", "spine-gpu",
   "compute-workers", "acceleration", "performance-panel", "trial-panel", "circuit-panel", "app"

@@ -27,6 +27,7 @@
   <script defer src="model.js"></script>
   <script defer src="sources/pathway-data.js"></script>
   <script defer src="release-field.js"></script>
+  <script defer src="redox-kinetics.js"></script>
   <script defer src="dopamine-pathway.js"></script>
   <script defer src="pulse-trace.js"></script>
   <script defer src="cell-map.js"></script>
@@ -619,6 +620,16 @@
             <option value="best">Best / Lean rates</option>
             <option value="striatal" selected>Striatal transport / Lab</option>
           </select></label>
+          <label>Tonic DA from other axons<select id="pulseTonic">
+            <option value="0">Off &middot; isolated projection</option>
+            <option value="2.5">2.5 nM</option>
+            <option value="10.2" selected>10.2 nM &middot; rat reference</option>
+            <option value="15">15 nM</option>
+          </select></label>
+          <label id="pulseCaptureLabel">D1 protein capture<select id="pulseCapture">
+            <option value="1">Tag &amp; stabilize AMPA</option>
+            <option value="0">Off &middot; trafficking only</option>
+          </select></label>
           <label>SNc current<select id="pulseCue">
             <option value="burst">Burst (+300 pA)</option>
             <option value="dip">Pause (&minus;180 pA)</option>
@@ -634,9 +645,16 @@
           <p id="pulseGeometry"></p>
           <details>
             <summary>Enzymes &amp; oxidative damage</summary>
+            <label>Active NQO1 fraction<select id="pulseHolo">
+              <option value="variant">Use live variant &amp; FAD</option>
+              <option value="0">0% &middot; blocked</option><option value="0.02">2%</option>
+              <option value="0.05">5%</option><option value="0.15">15%</option>
+              <option value="0.40">40%</option><option value="1">100%</option>
+            </select></label>
+            <p>A fixed fraction multiplies NQO1 capacity instead of applying the live variant, FAD and NRF2 effects. These are scenarios, not genotype estimates.</p>
             <label>Quinone competition<select id="pulseCompetition">
               <option value="lab">Lab &middot; illustrative</option>
-              <option value="qc">Detox QC &middot; pH dependent</option>
+              <option value="qc" selected>Detox QC &middot; pH dependent</option>
             </select></label>
             <div id="pulseTuning"></div>
             <label>Damage &rarr; ATP<select id="pulseFeedback"><option value="1">Hypothesis on</option><option value="0">Off (track only)</option></select></label>
@@ -665,13 +683,14 @@
           <input id="pulseScrub" aria-label="Time sample" type="range" min="0" max="1" value="0"></label>
         <div id="pulseIntro">
           <h3>How does a burst change the next response?</h3>
+          <p id="pulseAssay"></p>
           <p>Compare rest, five glutamate inputs at 50 Hz, an SNc current step, and both together. Cue onset is relative to the first input. Negative means the cue comes first.</p>
           <p>Follow a label applied to new L-DOPA from trial onset. Most released dopamine may already be in vesicles. The label follows the model pools, not individual molecules.</p>
           <p>Each arm gets the same test pulse at this contact. A copy without that pulse isolates its voltage effect. The live circuit stays paused and unchanged.</p>
         </div>
         <div id="pulseResults" hidden>
           <div id="pulseNumbers"></div>
-          <p id="pulseFinding"></p><p id="pulseBalance"></p>
+          <p id="pulseRetention"></p><p id="pulseFinding"></p><p id="pulseBalance"></p>
         </div>
         <details id="pulseEvidence">
           <summary>Rate sources, Lean checks &amp; limits</summary>

@@ -105,9 +105,28 @@ test("D2: a blocked projection cannot release tagged dopamine, and a measured co
   balanced(s.pathway);
 });
 
+test("tonic supply and loss balance outside the projection and preserve tracer in all release modes", () => {
+  for (const mode of ["mean", "spatial", "quantal"]) {
+    const p = M.defaults("D1", "circuit");
+    const a = D.create({ profile: "striatal", tonicNM: 10.2, competition: "qc" });
+    if (mode !== "mean") {
+      a.quanta = F.settings({ mode, probability: 1 });
+      a.field = F.create(a.quanta, 0.21, D.external(a), 0, a.bath);
+    }
+    D.advance(a, p, 0, 1);
+    near(D.external(a), 0.0102);
+    near(a.recycled, 0);
+    assert.ok(a.ambientTurnover > 0);
+    for (let i = 0; i < 200; i++) D.advance(a, p, 4, 1, 0.001, true, i >= 100 ? 1 : 0);
+    assert.ok(a.recycled > 0 && a.taggedRelease > 0 && D.external(a) > 0.0102);
+    balanced(a);
+  }
+});
+
 test("matched probe displacement acts through local signaling, AMPA and voltage, not through different release", () => {
   const source = M.create(M.defaults("D1", "circuit"));
-  const job = T.run(source, 400, { dataset: "h01", row: 225, chemistry: { profile: "striatal" },
+  const job = T.run(source, 400, { dataset: "h01", row: 225,
+    chemistry: { profile: "striatal", competition: "qc", tonicNM: 10.2, holo: 0.05 },
     release: { sites: 1, distance: 0, probability: 1, seed: 42 } });
   let step;
   do { step = job.next(); } while (!step.done);
@@ -124,6 +143,16 @@ test("matched probe displacement acts through local signaling, AMPA and voltage,
   assert.ok(Math.abs(paired.before.Ser845 - far.before.Ser845) > 1e-8);
   assert.ok(Math.abs(paired.next - far.next) > 1e-8);
   assert.ok(Math.abs(paired.soma - far.soma) > 1e-8);
+  for (const arm of r.arms) {
+    near(arm.next, arm.gain * arm.fixed.conductance);
+    assert.ok(Number.isFinite(arm.fixed.soma) && arm.pkaArea > 0 && arm.camkArea > 0);
+    assert.equal(arm.ten.seconds, 600);
+    assert.equal(arm.thirty.seconds, 1800);
+    assert.ok(arm.medianDA >= 10.2 && arm.peakTonic >= 1);
+    assert.ok(Number.isFinite(arm.ten.ampa) && Number.isFinite(arm.thirty.ampa));
+    if (arm === rest || arm === cue) near(arm.thirty.scaffold, 0);
+  }
+  assert.ok(paired.thirty.scaffold > 0 && paired.thirty.ampa > cue.thirty.ampa);
   const csv = T.csv(r);
   assert.ok(csv.includes("voxel_indices_xyz_flat") && csv.includes(data.lean) && !csv.includes("NaN"));
 });

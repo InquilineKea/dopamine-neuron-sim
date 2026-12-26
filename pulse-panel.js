@@ -7,8 +7,13 @@ const PulsePanel = (() => {
     ["Outside", "DA_nM", "nM"], ["Spine AMPA", "AMPA_pct", "%"], ["Test pulse", "probe_soma_mV", "mV"]
   ];
   const tuning = [
-    ["th", "TH"], ["vmat", "VMAT2"], ["dat", "DAT"], ["aldh", "ALDH"], ["nqo1", "NQO1"],
+    ["th", "TH"], ["vmat", "VMAT2"], ["dat", "DAT"], ["aldh", "ALDH"], ["nqo1", "NQO1 capacity", 0, 4],
     ["gsh", "GSH reserve"], ["regeneration", "NADPH renewal"], ["gst", "GST"],
+    ["turnoverHours", "GSH turnover time", 11, 15, 0.5, " h"],
+    ["cysteine", "Free cysteine", 0, 100, 5, " \u00b5M"], ["cys", "Cysteine import cap"],
+    ["kmGcl", "GCL cysteine Km", 100, 300, 10, " \u00b5M"], ["gcl", "GSH synthesis"],
+    ["reoxidation", "Leuko reoxidation", 0, 0.1, 0.005, " /s"],
+    ["daqAffinity", "NQO1 DAQ affinity"],
     ["ascorbate", "Ascorbate"], ["oxidation", "DA oxidation", 0, 10], ["repair", "Protein repair"],
     ["ph", "Cytosolic pH", 5.6, 8]
   ];
@@ -28,8 +33,8 @@ const PulsePanel = (() => {
     $("runPulse").onclick = () => runningJob ? stop() : run();
     $("savePulse").onclick = () => downloadCSV(PulseTrace.csv(result), `Striatum-pulse-${result.parameters.type}-${result.id}.csv`);
     if (PathwayData.microns) $("pulseDataset").add(new Option("MICrONS \u00b7 mouse cortex", "microns"));
-    $("pulseTuning").innerHTML = tuning.map(([key, label, min = 0, max = 2]) =>
-      `<label>${label}<output id="read-${key}"></output><input type="range" id="tune-${key}" min="${min}" max="${max}" step="0.05"></label>`).join("");
+    $("pulseTuning").innerHTML = tuning.map(([key, label, min = 0, max = 2, step = 0.05]) =>
+      `<label>${label}<output id="read-${key}"></output><input type="range" id="tune-${key}" min="${min}" max="${max}" step="${step}"></label>`).join("");
     $("pulseFields").oninput = e => {
       if (e.target === $("pulseDataset")) {
         const count = PathwayData[e.target.value]?.length || 1;
@@ -80,7 +85,8 @@ const PulsePanel = (() => {
 
   function settings() {
     const chemistry = { profile: $("pulseProfile").value, competition: $("pulseCompetition").value,
-      feedback: value("pulseFeedback") };
+      feedback: value("pulseFeedback"), tonicNM: value("pulseTonic") };
+    if ($("pulseHolo").value !== "variant") chemistry.holo = value("pulseHolo");
     const parameters = {};
     for (const [key] of tuning) {
       const target = Object.hasOwn(DopaminePathway.defaults, key) ? chemistry : parameters;
@@ -89,7 +95,8 @@ const PulsePanel = (() => {
     const release = { mode: $("pulseMode").value, sites: value("pulseSites"), seed: value("pulseSeed"),
       probability: value("pulseProb") / 100, quantum: value("pulseQuantum"),
       tortuosity: value("pulseTort"), distance: value("pulseDistance") };
-    return { chemistry, parameters, release, dataset: $("pulseDataset").value, row: value("pulseRow") - 1,
+    return { chemistry, parameters, release, capture: !!value("pulseCapture"),
+      dataset: $("pulseDataset").value, row: value("pulseRow") - 1,
       cue: $("pulseCue").value, delay: value("pulseDelay"), condition: value("pulseCondition") };
   }
 
@@ -97,6 +104,13 @@ const PulsePanel = (() => {
     result = partial = null;
     const config = settings(), profile = DopaminePathway.profiles[config.chemistry.profile];
     const q = config.release;
+    const bath = config.chemistry.tonicNM;
+    $("pulseCaptureLabel").hidden = sim.p.type !== "D1";
+    $("pulseAssay").textContent = (bath ? `A matched source and uptake maintain ${bath} nM background DA. ` :
+      "Background off: a near-zero median can inflate the peak ratio. ") +
+      (sim.p.type === "D1" && config.capture ?
+        "Test protein capture by comparing paired and control AMPA after 10 and 30 minutes, then repeat with capture off." :
+        "Washout tests receptor trafficking without D1 protein capture.");
     const single = q.mode === "spatial" && q.sites === 1;
     $("pulseEvents").hidden = true;
     $("quantalOptions").hidden = q.mode === "mean";
@@ -111,7 +125,7 @@ const PulsePanel = (() => {
       (q.mode === "spatial" ? `D* = ${number(763 / q.tortuosity ** 2)} \u00b5m\u00b2/s. Reflecting 9 \u00b5m cube with 1 \u00b5m voxels. The central site is fixed; other sites can be closer to the probe. Geometry is illustrative.` :
         "All packets mix instantly in the sampled extracellular volume.");
     if (q.mode === "spatial") {
-      const f = ReleaseField.create({ ...q, sites: 1, probability: 1, seed: 0 }, profile.volume, 0);
+      const f = ReleaseField.create({ ...q, sites: 1, probability: 1, seed: 0 }, profile.volume, bath / 1000, 0, bath / 1000);
       ReleaseField.step(f, 1, 1, 81, 0, { vmax: 0, comt: 0, loss: 0, km: 1, kCOMT: 1 });
       drawField(ReleaseField.slice(f), q.distance, f.sites, [0]);
       $("fieldCaption").textContent = `Map preview: one full vesicle at center, 1 ms, no uptake. Probe ${number(f.local * 1000)} nM. Plot: separate DAT-only clearance from 100 nM.`;
@@ -124,7 +138,8 @@ const PulsePanel = (() => {
         "Generated shape at the selected MSN contact.");
     slider($("pulseRow"), $("pulseRowValue"));
     slider($("pulseDelay"), $("delayLabel"), " ms");
-    for (const [key] of tuning) slider($(`tune-${key}`), $(`read-${key}`), key === "ph" ? "" : "\u00d7");
+    for (const [key, , , , , unit] of tuning)
+      slider($(`tune-${key}`), $(`read-${key}`), unit ?? (key === "ph" ? "" : "\u00d7"));
     $("tune-ph").parentElement.hidden = config.chemistry.competition !== "qc";
     $("pulseIntro").hidden = false;
     $("pulseResults").hidden = $("pulseScrubLabel").hidden = true;
@@ -242,23 +257,39 @@ const PulsePanel = (() => {
   function report() {
     const { arms, trainAt, cueAt, probeAt } = result;
     const paired = arms[3], r = paired.before;
-    $("pulseNumbers").innerHTML = `<table><thead><tr><th>Before test</th>${arms.map(a => `<th>${a.name}</th>`).join("")}</tr></thead><tbody>` +
+    $("pulseNumbers").innerHTML = `<table><thead><tr><th>Readout</th>${arms.map(a => `<th>${a.name}</th>`).join("")}</tr></thead><tbody>` +
       [["Arrivals", a => a.before.arrivals], ["Fusions", a => a.before.total_fusions],
-        ["Probe peak (nM)", a => a.peakDA], ["Probe low (nM)", a => a.minDA], ["DOPAL (\u00b5M)", a => a.before.DOPAL_uM],
+        ["Probe peak (nM)", a => a.peakDA], ["Probe low (nM)", a => a.minDA],
+        ["Median DA (nM)", a => a.medianDA], ["P99.5 / median DA", a => a.peakTonic],
+        ["GSH (\u00b5M)", a => a.before.GSH_uM], ["GSH synthesized (\u00b5M)", a => a.before.GSH_synthesis_uM],
+        ["GS-DA exported (\u00b5M)", a => a.before.GS_DA_export_uM], ["GS-AC exported (\u00b5M)", a => a.before.GS_AC_export_uM],
+        ["NQO1: DAQ (\u00b5M)", a => a.before.NQO1_DAQ_uM], ["NQO1: AC (\u00b5M)", a => a.before.NQO1_AC_uM],
+        ["DOPAL adducts (\u00b5M)", a => a.before.DOPAL_adduct_uM],
+        ["Quinone adducts (\u00b5M)", a => a.before.quinone_adduct_uM],
         ["Adducts + oxidation (\u00b5M eq.)", a => a.before.damage_uM], ["ATP (%)", a => a.before.ATP_pct],
-        ["AMPA (%)", a => a.before.AMPA_pct], ["Test AMPA (nS)", a => a.next],
+        ["Acute PKA (activity \u00b7 s)", a => a.pkaArea], ["Acute CaMKII (activity \u00b7 s)", a => a.camkArea],
+        ["AMPA (% of initial)", a => a.before.AMPA_pct], ["Washout 10 min (%)", a => a.ten.ampa],
+        ["Washout 30 min (%)", a => a.thirty.ampa], ["Captured scaffold (30 min)", a => a.thirty.scaffold],
+        ["Acute input gain", a => a.gain],
+        ["Fixed-gain AMPA (nS)", a => a.fixed.conductance], ["Fixed-gain soma (mV)", a => a.fixed.soma],
+        ["Test AMPA (nS)", a => a.next],
         ["Test dendrite (\u0394mV)", a => a.dendrite], ["Test soma (\u0394mV)", a => a.soma]]
         .map(([label, read]) => `<tr><td>${label}</td>${arms.map(a => `<td>${number(read(a))}</td>`).join("")}</tr>`).join("") +
       "</tbody></table>";
     const interaction = paired.soma - arms[1].soma - arms[2].soma + arms[0].soma;
+    const contrast = key => paired[key].ampa - arms[1][key].ampa - arms[2][key].ampa + arms[0][key].ampa;
+    $("pulseRetention").textContent = `AMPA interaction (paired \u2212 train \u2212 cue + rest): ` +
+      `${number(contrast("ten"))} pp at 10 min and ${number(contrast("thirty"))} pp at 30 min. ` +
+      "Redox totals include the pre-run. DA percentiles use only the 1 ms samples before the test.";
     const comparison = arms[4] ? `Moving the probe from ${result.config.release.distance} to ${arms[4].name.slice(3)} changed the paired somatic peak by ${number(arms[4].soma - paired.soma)} mV. ` : "";
     const share = r.released_uM ? `${number(100 * r.tagged_release_uM / r.released_uM)}% of released DA carried the new label.` :
       "No release before the test; label fraction undefined.";
     $("pulseFinding").textContent = comparison + `Train at ${trainAt} ms, cue at ${cueAt} ms, test at ${probeAt} ms. ${share} ` +
       `Somatic interaction (paired \u2212 train \u2212 cue + rest): ${number(interaction)} mV. ` +
-      "Test values are peaks above a matched no-test copy over 50 ms, not long-term potentiation.";
+      "Fixed-gain tests remove acute stimulus scaling. Voltage peaks are relative to a no-test copy over 50 ms. " +
+      "Washout follows only the selected spine without the test, at initial dopamine and fixed ATP and protein supply.";
     const error = Math.max(...arms.flatMap(a => Object.values(a.residuals).map(Math.abs)));
-    $("pulseBalance").textContent = `Largest final pool, label, pterin or tyrosine balance error: ${error.toExponential(2)} \u00b5M eq.`;
+    $("pulseBalance").textContent = `Largest pool, tracer or cofactor balance error: ${error.toExponential(2)} \u00b5M eq.`;
     $("pulseMetric").replaceChildren(...Object.keys(r).slice(1).map(key => new Option(human(key), key)));
     $("pulseMetric").value = "DA_nM";
     $("pulseScrub").max = paired.rows.length - 1;

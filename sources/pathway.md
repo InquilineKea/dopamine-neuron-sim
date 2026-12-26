@@ -1,4 +1,4 @@
-# Trace dopamine: sources and model boundaries (1.0.0)
+# Trace dopamine: sources and model boundaries (1.1.0)
 
 This is a numerical experiment, not a validated biological preparation or a
 prediction about a person. It takes four independent copies of the selected
@@ -13,7 +13,8 @@ it never adds its release to a legacy dopamine floor.
   from data/params.json. These include estimates (notably ALDH) and fitted
   values. "Measured" in the inspector is the source's designation; the
   species, tissues and protocols vary. See [Best et al. 2009](https://doi.org/10.1186/1742-4682-6-21).
-  The 2 nM starting extracellular concentration is derived, not a recording.
+  With tonic background off, the 2 nM starting extracellular concentration
+  is derived, not a recording.
 * The archived Lean 4.14.0 build reports six modules and a separate axiom
   check of 21 declarations. The archived verification.json labels 19 rows
   Lean and 10 numerical. These are NOT tests of this port. The formal
@@ -32,8 +33,8 @@ it never adds its release to a legacy dopamine floor.
   interchangeable experimental estimates.
 * [Detox QC, 7a75213](https://github.com/InquilineKea/da-detox-qc/blob/7a75213ec2f29c4a6390126fad25746f40dff38b/scripts/network.py):
   optional DAQ competition uses pH-scaled cysteine, GSH, protein cysteine,
-  lysine, ascorbate and cyclization hazards, with fixed background pools
-  except GSH. Divide molar second-order constants by 1e6 for micromolar
+  lysine, ascorbate and cyclization hazards. Free cysteine and GSH are
+  dynamic. Divide molar second-order constants by 1e6 for micromolar
   concentrations. Relative-rate estimates, pool sizes and pKa assumptions
   are not fitted intracellular kinetics. No DFT energy becomes a rate.
   [Redox reaction map, b0bb936](https://github.com/InquilineKea/dopamine-redox-chemistry/tree/b0bb9364e0fd0cf0099168858840fb5f058eb540/src/analysis/nqo1-loss)
@@ -74,7 +75,58 @@ the gradient and subsequent packaging, not instantaneous spike creation.
 The QC branch uses a frozen competing hazard with a constant source so
 the fastest reaction need not be resolved by explicit Euler steps.
 
+## Turnover and substrate competition
+
+The initial GSH pool is 2 mM times its reserve setting. A rat whole-brain
+[tracer experiment](https://pmc.ncbi.nlm.nih.gov/articles/PMC1513183/)
+estimated a 13 +/- 2 h time constant and 0.06 +/- 0.02 umol/g/h at a
+different pool size. The model transfers the time constant, not the
+absolute flux or a half-life. Basal loss is GSH/tau. At 50 uM free
+cysteine the default GCL + GS synthesis rate equals initial GSH/tau.
+At other concentrations it scales with Cys/(Km+Cys), normalized at 50 uM,
+with a separate synthesis multiplier. Km is 100-300 uM
+([review](https://doi.org/10.1016/j.ab.2016.12.022)). The 50 uM starting
+value is a [chemistry reference](https://doi.org/10.3390/ijms21176080),
+not a direct measurement at the bouton. The adjustable cysteine import
+cap of 0.055 uM/s is an assumption, not inferred transporter kinetics.
+Import replaces missing free cysteine. Synthesis cannot exceed available
+cysteine or the deficit in GSH + 2 GSSG. Each new GSH costs two ATP.
+Trace dopamine reports this demand separately, not as a second debit to
+the phenomenological ATP percentage. The spatial terminal uses an explicit
+ATP budget. GPx and GR exchange two GSH with one GSSG. GR spends one NADPH;
+GS-DA and GS-aminochrome export each remove one GSH permanently.
+
+DAQ reduction returns DA. Cyclization feeds leukoaminochrome; its oxidation
+feeds aminochrome, which can itself be reduced to leukoaminochrome. See the
+[NQO1 review](https://pmc.ncbi.nlm.nih.gov/articles/PMC8027776/) and
+[GSTM2 conjugation experiments](https://doi.org/10.1042/bj3240025).
+Direct DAQ and aminochrome reduction share a competitive enzyme denominator,
+one Vmax budget and one NADPH per turnover, with no GSH requirement.
+The model uses a 0.15/s DAQ cyclization reference and 0.06/min aminochrome
+rearrangement ([source](https://pmc.ncbi.nlm.nih.gov/articles/PMC4833033/));
+these are condition-dependent. Rearrangement exits the modeled pools; it is
+not a claim of harmless disposal. The 0.03/s leuko reoxidation, 0.05/s
+GSTM2 trapping at 2 mM GSH, 0.2 uM/s WT Vmax, 1 uM apparent Km and relative
+DAQ affinity are scenarios, not identified neuronal kinetics. A fixed
+active fraction overrides variant/FAD/NRF2 scaling in this assay only.
+The modeled one-electron cycle costs half a NADPH per turn and returns
+the carbon to its starting pool. Ascorbate is externally buffered.
+
 ## Quanta, space and the voltage probe
+
+The panel starts with 10.2 nM of sustained extracellular dopamine, a rat
+anterior striatal [no-net-flux estimate](https://pubmed.ncbi.nlm.nih.gov/1279321/).
+The 2.5-15 nM range reflects [method-specific estimates](https://pmc.ncbi.nlm.nih.gov/articles/PMC7885180/),
+not a universal physiological range. For bath B, the simulated axon starts
+with zero excess x. A constant external source balances removal U(B).
+Receptors and autoreceptors see B+x, and the tracked pool loses
+U(B+x)-U(B), not U(x). This holds for DAT, COMT and first-order loss.
+The external population's matched source and sink are logged as ambient
+turnover, not counted as the selected projection's release or recycling.
+Changing DAT while holding B fixed also changes this background source.
+The no-background option reproduces the isolated initial condition.
+P99.5/P50 uses nearest-rank 1 ms samples before the probe, even when
+continuous-mode chart rows are decimated. A zero median gives no ratio.
 
 The model samples a 9 x 9 x 9 um cube at 1 um resolution. One uM in
 one cubic micrometer corresponds to about 602.2 molecules. 76 sites
@@ -111,6 +163,22 @@ The receptor states affect the actual next synaptic conductance. Test
 voltage is the largest positive difference from an unprobed clone over
 50 ms, including any spikes, not a guaranteed subthreshold EPSP. The cue
 delay sweeps stimulus onset, not a hard-coded learning window.
+
+In the D1 assay only, calcium and CaMKII set a slow local tag. Coincident
+AC1, above-reference D1 occupancy and PKA drive a translation signal.
+New protein is allocated to a finite captured scaffold or lost to turnover.
+The scaffold increases slot availability and slows AMPA unbinding; AMPA
+still moves between the existing receptor pools. The capture-off switch
+leaves acute trafficking intact. The 120/90 min tag/protein windows come
+from [hippocampal spines](https://pmc.ncbi.nlm.nih.gov/articles/PMC3032443/),
+modeled as about 95% decay times. Translation and capture time constants
+(90 and 120 s), scaffold lifetime (7200 s), and effect sizes are assumed.
+These are not measured D1 protein lifetimes. The model does not simulate
+protein sharing between spines. An isolated copy follows the selected
+spine for 10 and 30 min without a test pulse, at pretrial DA and fixed
+resource supply. The reported interaction is paired minus train minus
+cue plus rest, in percentage points of initial anchored AMPA. It is
+not an EPSC or a validated measure of learning.
 
 ## Geometry and redistribution
 
