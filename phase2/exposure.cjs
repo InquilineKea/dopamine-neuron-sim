@@ -3,67 +3,18 @@
 const assert = require("node:assert/strict");
 const B = require("./terminal.cjs");
 const X = require("./tissue.cjs");
+const {response,train} = require("../burst-protocol.js");
 
 const sum = xs => xs.reduce((a,b)=>a+b,0);
 const mean = (a,key) => sum(a.map(s=>s[key]))/a.length;
 
-// Multi-hour pilot only: tabulate a *single* packet's spatial return
-// probabilities. Repeat actual arrivals and vesicle debits, not a mean Hz.
-// Multi-packet DAT competition is resolved independently in the short PDE
-// checks, and is absent from this reduced-order propagation.
-function response(dat,dtMs,q=8000,bath=X.tonic) {
-  const grid=X.cube(dat,1,bath),out=[];
-  for(let t=0;t<1600;t++) {
-    if(t%dtMs===0) out.push(new Float64Array(8));
-    const uptake=grid.advance(t===0?[[0,q]]:[]);
-    for(let i=0;i<8;i++) out.at(-1)[i]+=uptake[i]/q;
-  }
-  const tail=grid.mass()/q;
-  assert(Math.abs(sum(out.map(sum))+tail-1)<1e-10);
-  // Unresolved tail stays extracellular. Do not rescale the detected uptake.
-  return {out,tail,bath,ambientPerSecond:grid.ambientPerSecond};
-}
-
 function expose(p,dat,seconds,dtMs,kernel) {
-  assert(1600%dtMs===0 && 1000%dtMs===0);
-  const n=1600/dtMs,dt=dtMs/1000;
-  const cells=X.sites.map(()=>B.create(p));
-  const ring=Array.from({length:n},()=>new Float64Array(8));
-  const schedule=Array.from({length:n},()=>({ap:0,events:[]}));
-  for(const [ms,ids] of X.program(p.high)) {
-    const slot=schedule[Math.floor((ms-1)/dtMs)];
-    slot.ap++; slot.events.push(...ids);
-  }
   const records=[];
-  let tau=null,tauTotal=null,postNadir=Infinity;
-  for(let i=0;i<seconds*1000/dtMs;i++) {
-    const j=i%n, {ap,events}=schedule[j];
-    // Translate all 8 sites by a periodic half-box symmetry every cycle,
-    // keeping the same packet count but rotating the metabolic load.
-    const shift=Math.floor(i/n)%8;
-    for(const id of events) {
-      const src=id^shift, q=B.release(cells[src]);
-      for(let lag=0;lag<n;lag++) {
-        const bin=ring[(j+lag)%n], weights=kernel.out[lag];
-        for(let k=0;k<8;k++) bin[k^src]+=q*weights[k];
-      }
-    }
-    for(let k=0;k<8;k++) {
-      const a=cells[k];
-      B.step(a,p,dt,ring[j][k],ap);
-      ring[j][k]=0;
-      if(j*dtMs>=(p.high?689:505) && j*dtMs<900) postNadir=Math.min(postNadir,a.atp);
-      if(tau===null && a.gsh<=a.startGsh*.5) tau=(i+1)*dt;
-      if(tauTotal===null && a.gsh+2*a.gssg<=a.startGsh*.5) tauTotal=(i+1)*dt;
-    }
-    const t=(i+1)*dtMs;
-    if(t%1000===0 || t<=1000) records.push([t/1000,mean(cells,"dQ"),mean(cells,"dD"),mean(cells,"gsh")]);
-  }
-  const left=sum(ring.map(sum))+sum(cells.map(a=>a.sent))*kernel.tail;
-  const released=sum(cells.map(a=>a.sent));
-  const net=left+sum(cells.map(a=>(B.carbon(a)-a.initial-a.produced)*B.units));
-  const relativeError=Math.abs(net)/released;
-  assert(relativeError<1e-9);
+  const job=train(p,X.program(p.high),seconds,dtMs,kernel,(t,cells)=>
+    records.push([t/1000,mean(cells,"dQ"),mean(cells,"dD"),mean(cells,"gsh")]));
+  let step;
+  do { step=job.next(); } while(!step.done);
+  const {cells,released,net,relativeError,tau,tauTotal,postNadir}=step.value;
   for(const a of cells) {
     const check=B.audit(a);
     assert(Math.abs(check.atp)/a.spent<1e-9 && Math.abs(check.costs)/a.spent<1e-9);

@@ -6,8 +6,57 @@ const path = require("node:path");
 const assert = require("node:assert/strict");
 const { pathToFileURL } = require("node:url");
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-const dir = path.join(process.env.TEMP, process.env.STRIATUM_QA_PROFILE || "striatum-traces-qa");
-const app = pathToFileURL(path.join(__dirname, "index.html")).href;
+const dir = path.resolve(process.env.TEMP, process.env.STRIATUM_QA_PROFILE || "striatum-traces-qa");
+const app = pathToFileURL(path.resolve(__dirname, process.env.STRIATUM_QA_BUILD || ".", "index.html")).href;
+
+async function defenseCheck(run,size,shot) {
+  const status=await run(`(async()=>{
+    if(!$("defensePanel").open) $("openDefense").click();
+    const snapshot=JSON.stringify(sim);
+    $("defenseMode").value="all";
+    $("defenseFields").oninput();
+    if($("runDefense").textContent!=="Run 54" || !$("def-expression").disabled) throw Error("Budget not fixed");
+    $("runDefense").click(); $("runDefense").click();
+    $("resetDefense").click();
+    $("defenseHolo").value=".05"; $("defenseArm").value="B";
+    $("defenseFields").oninput();
+    if($("shareMatrix").textContent!=="60%") throw Error("Matrix control");
+    $("runDefense").click();
+    const until=performance.now()+120000;
+    while(!$("defenseProgress").hidden && performance.now()<until) await new Promise(ok=>setTimeout(ok,100));
+    const message=$("defenseStatus").textContent;
+    if(!message.startsWith("2 complete")) throw Error(message);
+    $("defenseRows").lastElementChild.click();
+    const save=URL.createObjectURL, click=HTMLAnchorElement.prototype.click;
+    let blob;
+    try {
+      URL.createObjectURL=b=>{blob=b;return "blob:qa"};
+      HTMLAnchorElement.prototype.click=()=>{};
+      $("saveDefense").click();
+      const csv=await blob.text();
+      return {message,unchanged:JSON.stringify(sim)===snapshot,selection:$("defenseInspect").value,csv};
+    } finally { URL.createObjectURL=save; HTMLAnchorElement.prototype.click=click; }
+  })()`);
+  assert.ok(status.unchanged && status.selection==="1");
+  assert.doesNotMatch(status.csv,/NaN|undefined|Infinity/);
+  const [keys,a,b]=status.csv.split("\r\n").map(r=>r.split(","));
+  assert.equal(keys.length,a.length);
+  assert.equal(keys.length,b.length);
+  assert.equal(+a[keys.indexOf("maoETC")],0);
+  assert.ok(+b[keys.indexOf("maoETC")]>0);
+  assert.ok(+b[keys.indexOf("contrast_ampa30")]>0);
+  await shot("defenses");
+  for(const width of [320,375,560,810,850,1024,1440]) {
+    await size(width,840);
+    const issues=await run(`(()=>{for(const d of all("#defensePanel details"))d.open=true;
+      return [...all("#defensePanel article,#defenseFields,#defenseMap,#defenseView,#defenseDetail,.defense-metrics,.modal-head")]
+        .filter(e=>e.clientWidth && e.scrollWidth>e.clientWidth+2).map(e=>[e.id||e.className,e.scrollWidth-e.clientWidth])})()`);
+    assert.deepEqual(issues,[],`${width}px: ${JSON.stringify(issues)}`);
+  }
+  assert.ok(await run(`$("closeDefense").click(); $("openPulse").click(); $("pulseDefense").click();
+    $("defensePanel").open && !$("pulsePanel").open`));
+  console.log(status.message,keys.length,"CSV fields; desktop, phone, cancellation and navigation OK");
+}
 
 async function performanceCheck(run, size, shot) {
   const info = await run(`(async()=>{
@@ -139,6 +188,13 @@ async function check() {
     await send("Log.enable");
     await size(1440, 920);
     errors.length = 0; // Ignore errors from the page that predates this test run.
+    if(process.argv.includes("--defenses")) {
+      await send("Page.reload",{ignoreCache:true});
+      await wait(1500);
+      await defenseCheck(run,size,shot);
+      assert.deepEqual(errors,[]);
+      return;
+    }
     if (tab.url !== app) await run(`history.replaceState(null, "", location.pathname)`);
     await send("Page.reload", { ignoreCache: true });
     await wait(1250);

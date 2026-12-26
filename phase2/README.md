@@ -1,4 +1,123 @@
-# Phase 2: intracellular oxidative microdomains
+# Phase 2: terminal defenses
+
+**Redistributing GR changed which compartment was more reduced, not the
+conclusion about NQO1.** In this high-duty simulation, the largest
+four-hour 5%-to-WT quinone adduct ratio was 1.000021. No evidence for a
+twofold endpoint separation. The distinct, larger Pareto sweep is still
+on hold. The [assumption ledger](../sources/pathway.md#terminal-defenses)
+defines the chemistry, targets, costs, uncertainty and readouts.
+
+### Reproduce the fixed-budget experiment
+
+From the repository root (Node 23, standard library only):
+
+```sh
+node --test phase2/defenses.test.cjs phase2/domains.test.cjs phase2/pilot.test.cjs
+node phase2/defenses.cjs matrix 20 14400
+node phase2/defenses.cjs refine 10 14400
+node phase2/defenses.cjs sensitivity 20 14400
+```
+
+The last three commands print NDJSON to stdout, diagnostics to stderr,
+with at most six CPU workers. No network or runtime install required.
+Saved [54 main rows](defenses/matrix.ndjson), [six half-step controls](defenses/refine.ndjson)
+and [four susceptibility controls](defenses/sensitivity.ndjson) use one
+fixed synthetic burst schedule, not independent animals or replicates.
+The 1.6 s, 13-arrival program in `defense-assay.js` is shared with the
+browser rather than publishing a private cable trace. It differs from
+the earlier Meza pilot below. Use within-protocol contrasts.
+
+Each arm uses a fresh eight-bouton ensemble, 9,000 schedules, 1x DAT,
+10.2 nM background, 60% surface source, 20 shells, 70% starting GSH,
+80% VMAT2, 2x iron. All 54 use the same 100-unit allocation constraint
+and 100%, 40% or 5% active NQO1. The full response of the terminal is
+not frozen: vesicle content, uptake, costs, damage and delivery evolve.
+Only release *attempts* and the matched postsynaptic calcium trains are held fixed.
+`bouton.js`, `striatal-field.js`, `burst-protocol.js` and `spine-assay.js`
+are now shared between Node and browser. Earlier scripts still use the
+original terminal equations unless `defense` is explicitly configured.
+
+### A-I at 5% activity
+
+Peroxide route, per-bouton means. Redox potentials in mV; DQ in uM eq;
+GPX4 in percent; quality control ATP in uM eq; S30 per weighted gross
+protein injury in percentage points per reference-equivalent. Guard digits
+show the small numerical differences, not experimental precision.
+
+| Arm | Bulk E | Matrix E | DQ | GPX4 | QC ATP | S30 / injury |
+|---|---:|---:|---:|---:|---:|---:|
+| A reference | -274.6 | -365.6 | 4.18605 | 97.383 | 1148 | 0.00109532 |
+| B matrix GR | -258.7 | -379.4 | 4.19152 | 97.379 | 1149 | 0.00109477 |
+| C cytosolic GR | -279.1 | -342.1 | 4.18574 | 97.383 | 1148 | 0.00109535 |
+| D near NQO1 | -274.6 | -365.6 | 4.18605 | 97.383 | 1148 | 0.00109532 |
+| E GSH import | -273.1 | -364.6 | 4.20302 | 97.356 | 1110 | 0.00109365 |
+| F matrix NADPH | -273.0 | -364.5 | 4.20387 | 97.354 | 1108 | 0.00109357 |
+| G GSH synthesis | -274.0 | -365.0 | 4.15458 | 97.388 | 1105 | 0.00109843 |
+| H thioredoxin | -273.1 | -364.6 | 4.20288 | 97.356 | 1110 | 0.00109367 |
+| I replacement | -272.9 | -364.4 | 4.20500 | 97.439 | 1324 | 0.00109345 |
+
+Moving 25% to 60% matrix GR (A to B) made matrix E 13.8 mV more
+negative, but bulk E 15.9 mV less negative. Matrix GSSG in A implies
+**0.056 molecules** per effective matrix, not a physically continuous
+pool in an individual bouton. Do not interpret the logarithmic values
+as measured voltages. B raised quinone burden by 0.131% relative to A;
+with the shuttle it raised it by only 0.0075%. These are sensitivities.
+I illustrates a separate distinction: replacement can improve remaining
+GPX4 despite higher *cumulative* adduction, at higher ATP cost. E-I divert
+resources from other functions, so none is an isolated gain-of-function.
+
+### MAO comparison, reference allocation at 5%
+
+| Measure | Peroxide | Shuttle |
+|---|---:|---:|
+| GR NADPH used, uM eq | 6007.51 | 2142.63 |
+| Thioredoxin reductase NADPH, uM eq | 289.86 | 103.34 |
+| Oxidative ATP per respiratory O2 | 4.6300 | 4.6107 |
+| Direct antioxidant ATP, uM eq | 25444.9 | 25444.9 |
+| Terminal potential proxy, mV | -128.07 | -128.05 |
+| Proton leak, cumulative uM eq | 369333 | 368554 |
+| Cytosol / matrix NADPH t90, seconds | 9.58 / 8.99 | 9.60 / 8.54 |
+| DOPAL / quinone adducts, uM eq | 7.42162 / 4.18605 | 7.42164 / 4.18521 |
+| S30, percentage points | 0.0151413 | 0.0151408 |
+
+The large reduction in GR work is mostly imposed by the choice to
+route 65% of MAO turnover away from peroxide. Respiratory ATP/O2 falls
+slightly under the assumed lower-yield entry site. This is not evidence
+that the shuttle improves or impairs human bioenergetics. NQO1 used only
+0.000235 NADPH and 0.000071 NADH equivalents in the peroxide 5% arm;
+substrate competition still gives NQO1 very little leverage. For A,
+WT / 40% / 5% DQ was 4.185985 / 4.186028 / 4.186053 in peroxide and
+4.185140 / 4.185183 / 4.185208 in shuttle. Matched 5%/WT ratios across
+allocations were 1.000043-1.000051 at five minutes and
+1.000014-1.000021 at four hours. Endpoints do not determine the exact
+first crossing time between them.
+
+S30 in the peroxide reference 5% arm is 0.019399 pp at 0.6 um minus
+0.004258 pp at the strongest competitor (2 um), both tonic-subtracted.
+Untagged change is negligible. AMPA persistence tests a **new** challenge
+after conditioning, not memory maintenance over all four hours.
+The research replay and generated public spine have different calcium
+and gain; use the same anatomy when comparing conditions.
+
+### Numerical and biological uncertainty
+
+* Worst scaled pool residual in the 54 runs: 3.39e-11 or less. Maximum
+  relative conditioning DA error <4.6e-15; direct probe field error
+  <9.1e-11 molecules. `maxResidual` uses starting pools or integrated
+  turnover where appropriate, absolute errors for small inventories.
+  It is an endpoint accounting check, not an accuracy estimate.
+* A/B/C at 5%, both routes: 20 to 10 ms changed DQ by up to 0.435%,
+  DOPAL by 1.33%, S30 by 0.390% and S30/injury by 1.37%. Bulk and
+  matrix E shifted by at most 0.28 and 1.83 mV. The opposing GR shifts
+  persisted; the absolute efficiency change exceeds the spread among
+  A-I. **No robust optimum** is claimed.
+* At 5%, A, peroxide, the joint low/high target susceptibility endpoints
+  changed GPX4 remaining from 99.76% to 80.42% and weighted protein hits
+  from 6.43 to 32.33. This is a scenario envelope, not a confidence
+  interval. Weighting depends on the same assumptions as the functional
+  response. The data do not identify target-specific damage constants.
+
+# Earlier study: intracellular oxidative microdomains
 
 **The source location changed surface binding. Lower NQO1 activity did
 not produce delayed twofold divergence. Keep the full sweep on hold.**

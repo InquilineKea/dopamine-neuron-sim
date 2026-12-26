@@ -6,6 +6,23 @@ dendrite, follow the voltage to the soma, or compare a molecular intervention
 against a matched control. In **SNc -> MSN** a second reconstructed neuron
 drives the dopamine terminal with propagated spikes.
 
+## Terminal defenses
+
+Open **SNc -> MSN -> Terminal defenses** (`#defense`), also available
+inside **Trace dopamine**. Start with the 64-second MAO pair, then try
+the fixed-budget A-I comparison. **54** crosses the nine allocations
+with both MAO routes and three NQO1 activity assumptions. The worker
+recomputes locally and can be stopped; completed rows remain exportable.
+Four simulated hours across all arms can take tens of minutes. Select a
+row for compartment redox, energy, repair and D1 persistence diagnostics.
+
+This is a separate standardized high-duty experiment, not a change to
+the live terminal, genetic settings, or the original four-arm protocol.
+The public example uses a generated spine and calcium trajectory. The
+private and public AMPA magnitudes are **not interchangeable**. See the
+[four-hour research runs and caveats](phase2/README.md) and the
+[assumption ledger](sources/pathway.md#terminal-defenses).
+
 ## Trace dopamine
 
 Open **SNc -> MSN**, pick a contact and choose **Trace dopamine** (or start

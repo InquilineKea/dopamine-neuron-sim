@@ -9,10 +9,11 @@ const path = require("node:path");
 const makeCells = require("./public-cells.cjs");
 
 const project = "snc-msn-dopamine-simulator";
-const styles = ["style", "atlas", "feedback", "cell", "reconstruction", "trials", "circuit", "pulse", "performance"];
+const styles = ["style", "atlas", "feedback", "cell", "reconstruction", "trials", "circuit", "pulse", "performance", "defense"];
 const scripts = [
   "channels", "nigra", "spine-dynamics", "anatomy", "homeostasis", "systems", "cable", "model",
   "release-field", "oxidative-domains", "redox-kinetics", "dopamine-pathway", "pulse-trace", "pulse-panel",
+  "terminal-defense", "bouton", "striatal-field", "burst-protocol", "spine-assay", "defense-assay", "defense-panel",
   "cell-map", "reconstruction", "neuron", "terminal", "sources/backbones", "sources/feedback-structures",
   "molecules", "feedback", "tissue", "instruments", "trials", "molecular-batch", "spine-gpu",
   "compute-workers", "acceleration", "performance-panel", "trial-panel", "circuit-panel", "app"
@@ -110,6 +111,11 @@ compare inputs and inspect dopamine quinone inside the terminal. Under
 the mitochondrion. Run the same seed with **Uniform source & finite traps**
 for a matched control. Scrub the paired trace and move the radial probe.
 See [pathway sources and limits](sources/pathway.md).
+
+In [Terminal defenses](https://inquilinekea.github.io/${project}/#defense),
+compare GR location, mitochondrial repair and two MAO assumptions. Run a
+short pair first or compare all 54 matched scenarios. Results are calculated
+locally; the four-hour condition is computationally intensive.
 
 This public edition uses procedurally generated neurons and spine positions, not
 specimen reconstructions. The SNc inward pacemaker drive defaults to 0.6x for
