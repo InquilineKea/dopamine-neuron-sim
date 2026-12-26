@@ -629,6 +629,771 @@ dispersion measure for this stratified design, not population inference.
 P95 is nearest rank and unstable for small cohorts. Use long exposures
 and multiple seeds before interpreting a tail.
 
+## Memory selection
+
+`#selection` uses the [renewal branch](#synaptic-renewal), including its
+D1 particle replay, four-spine competition, mitochondrial capacity table,
+energy debits, molecular cohorts, basal costs and oxidative burden.
+The old `#renewal` protocols do not activate the selection machinery.
+This study asks whether a *local proxy* for past reinforcement helps
+when correct answers change. No molecule is given a value label.
+The gains, lifetimes, event costs and task schedule below are assumptions,
+not fits. Much of the motivating evidence comes from hippocampal or
+cortical studies, not striatal D1 synapses.
+
+### Tasks and separation of information
+
+Divide 32, 128 or 256 unique four-zone cues randomly into four equal
+groups. Draw from the Renewal generator (half the cues use a shared
+half-pool, the others use two inputs from each pool). Assign independent
+uniform answers. Two passes teach the practiced, quiet and changed
+groups at 600 DA per zone. Mark the original residents and change the
+rewarded answer of every changed cue to one of the other three lanes.
+Two passes teach practiced, changed and new cues. Quiet cues receive
+no further scheduled wake presentations. Within each pass, randomize
+order independently of intracellular events. Each day has 96 wake and
+48 sleep steps of 10 min. A pass takes two days for 256 cues and one
+otherwise. Follow updates with 1, 3, 7 or 14 rest days including the
+same sleep windows. Background stimuli continue in both phases.
+
+* The physical release site is addressed by the instructor during
+  supervised presentations. The disconnected control breaks that link.
+  The default library has 32 paired background histories per site
+  and dose. All loci see their own local biochemistry, not the answer.
+* The release controller uses all four cortical inputs and, for surprise
+  only, a binary outcome. During evaluation the fixed renewal readout
+  sees three inputs, not the correct answer, reinforcement history,
+  hippocampal vector or group. No probe writes a new trace. This is
+  partial-cue completion, **not** generalization to unseen associations.
+* Timing, dose, task order, background, fate, clearance, movements,
+  priority ties and test ties use seeded streams. The measurement
+  apparatus does not choose policy parameters using probe accuracy.
+  Intracellular outcomes may diverge between arms. The separate
+  dose-shuffle arms use a previously completed arm's budget offline;
+  they are controls, not causal release policies.
+
+### Local confidence and cargo
+
+On a wake stimulus let w be `clip((write-0.009)/0.006)` from the
+replayed fast pathway. Let d be `clip(w*acuteTag*f)` where f is the
+paid signaling fraction times the local calcium gate. This is a noisy
+coincidence proxy; ambient activity can cross the induction threshold
+even at zero phasic dose. Update a recent evidence trace E and repeat
+trace R, decaying with time constants 30 and 96 h. On calcium activity,
+charge 8 ATP, then `R <- clip(R + E*d)` *before*
+`E <- clip(E + d)`. A single event cannot supply its own prior evidence.
+Spine confidence is `clip(0.3*E + 0.5*R + 0.2*cam*H(E+R,0.2))`
+using the prior pT286 fraction and the Hill function defined below.
+All selection arms pay for tracking, including equal-access controls.
+
+After the switch multiply the renewal component of transcript drive,
+capture bids and AMPA recruitment by `1-gain*(1-credit)`, gain 0.65.
+Immediate tag-dependent induction remains available for new learning.
+Open access skips this factor. Credit is either 0.5, local confidence,
+or the next spine's confidence in the same zone (cyclic rotation).
+The controls distinguish suppression of work from specificity. The
+physical interpretation of these slow traces is hypothetical.
+
+### Active removal and recycling
+
+The following are effective reactions, not explicit multistep enzyme
+networks. Start them only at the switch. For a rate h per hour attempt
+one event with probability `1-exp(-dt*intensity*h)`, dt = 1/6 h.
+They compete for the same funded pools in the order listed. Let U
+be one minus local protection (rotated for the rotated-tag control),
+A = extra AMPA, P = PSD copies. Local protection can affect clearance
+even if the separate gate on renewal is open. Recent calcium C, a
+zone-wide activity-induced Arc proxy Z and unpaired calcium Q integrate
+funded activity in [0,1] with decay times 6, 5 and 1.5 h. Z receives
+coincidence d; Q receives calcium times (1-d).
+
+| Route | h | If funded |
+|---|---|---|
+| Arc | 0.34 Z (1-C) U A | Internalize one extra AMPA; 22 ATP + 1 GTP |
+| Homer1a | 0.075 A (0.25 + 0.75 U), sleep only | Internalize one; 18 ATP + 1 GTP |
+| Calcineurin | 1.8 Q U | Halve induction, tag and each ring's integer pT286 count; 12 ATP regulatory overhead |
+| Ubiquitin/proteasome | 0.052 P U^2 | Remove one PSD product; 65 ATP |
+| Autophagy/lysosome | 0.035 A U (1+load) | Destroy one receptor equivalent; 90 ATP + 2 GTP |
+| Complement | 0.004 times complement above the 0.5 gate | Permanently lose site and all residents; 240 ATP proxy |
+
+Complement accumulates at 1/36 per hour on previously capturing sites
+with A below 4, C below 0.15 and confidence below 0.2. Otherwise it falls
+at 1/6 per hour. This is a vulnerability rule, **not** a microglial cell
+simulation. The cost is a local proxy, not a measured engulfment cost.
+Calcineurin's ATP debit represents associated regulation, not phosphate
+hydrolysis consuming ATP. Clearing a damaged site is not assumed to
+reimburse ATP or erase past hits.
+
+Arc, Homer1a and ordinary loss of an anchoring slot return AMPA to a
+zone-local mobile pool and end any pulse label. Recruitment uses this
+pool first (12 ATP + 1 GTP); if empty, debit another 25 ATP for
+delivery from an external reserve. Degradation and pruning do not
+return intact receptors. Check `released = reused + reserve` and
+`delivered = anchored + reserve + destroyed`. The external reserve is
+an open boundary: its synthesis and full glial energy costs are not
+modeled. Regulatory, docking and removal ledgers are subsets of
+traffic, not additional terms to sum again.
+
+Motivating evidence: [Arc inverse tagging](https://pmc.ncbi.nlm.nih.gov/articles/PMC4856149/),
+[sleep-dependent Homer1a](https://doi.org/10.1126/science.aai8355),
+[anchored calcineurin](https://pmc.ncbi.nlm.nih.gov/articles/PMC3504485/),
+[PSD-95 ubiquitination](https://www.cell.com/neuron/fulltext/S0896-6273(03)00687-1),
+[pathway-specific limitations on proteasome dependence](https://pmc.ncbi.nlm.nih.gov/articles/PMC2766431/),
+[autophagy and memory destabilization](https://www.jneurosci.org/content/38/15/3809)
+and [complement-mediated forgetting in mice](https://doi.org/10.1126/science.aaz2288).
+
+### Sleep and competition for replay
+
+Store a four-lane episodic activity vector for each previously presented
+cue. Each wake experience retains 55% of the previous vector and adds
+mean d across the four zones in each lane, clipped to one. This is a
+reduced hippocampal input to the cortical cue, not a hippocampal network
+or a noise-free copy of the reward. Its retention outside the branch is
+assumed, with no independent decay between visits. The separate trace
+cannot influence the test except through actual changes to the branch.
+
+Sum extra AMPA over the four zones in each lane. With g the gap between
+the largest two sums, `margin = g/(g+8)`. At the start of each enabled
+night, rank previously experienced cues by
+`1-margin + max(0, peak_previous_margin-margin)` or draw without
+replacement uniformly. The peak uses previous pre-presentation and
+replay-scheduling observations only. Re-evaluate the schedule every
+night. Default is 24 events, evenly spaced across eight hours, never
+more than one per eligible cue per night. Rest days still include
+these events. Quiet cues remain eligible; never-seen cues do not.
+
+At each event the cortical cue selects four zones and the episodic
+vector v supplies lane drive `0.42*v` and tag `0.1+0.75*v` (480 ATP
+and 12 GTP requested per zone). This assumes a separate calcium-driven
+path to induction, not free dopamine or new D1 evidence. The mismatch
+control cycles the selected vectors by one position. Optional 300/600 DA
+packets use the trace's strongest lane, breaking ties randomly. The
+**re-teaching** comparator instead supplies a full supervised experience
+at the current correct address; it is not unsupervised replay. A changed
+cue can therefore be corrected by re-teaching before its first subsequent
+wake presentation. Match event counts, not necessarily cue identities
+once the trajectories diverge. The cost of generating the outside
+hippocampal and cortical signals and ranking the cues is not included.
+See [hippocampal-striatal replay](https://doi.org/10.1371/journal.pbio.1000173)
+and [prioritization of weak memories during awake rest](https://pmc.ncbi.nlm.nih.gov/articles/PMC6156217/).
+These do not establish this specific sleep policy.
+
+### Positioning and adaptive release
+
+For each mitochondrial pair define a zone's anchor as its highest live
+confidence. On a motor opportunity charge 6 ATP to sense the gradient,
+then add `tether*(destination_anchor-origin_anchor)` to the ordinary
+move probability before clipping. Default tether = 0.8. Reverse its
+sign in the opposite-tether control. Movement still costs 180 ATP and
+does not duplicate the organelle. Proximity is the fraction of integrated
+post-switch anchor strength on the near side, sampled at supply time.
+The link from confidence to docking is speculative; [VAP-mediated
+stabilization](https://www.nature.com/articles/s41467-023-44233-8)
+motivates testing localization, not this utility rule.
+
+After the switch choose a wake packet per zone. All four receive the
+same packet size. Fixed arms use 0, 300, 600 or 900 DA. Adaptive scores
+below 0.35, below 0.65 or higher select 300, 600 or 900. Novelty is
+`1/(1+prior_wake_visits)`; uncertainty is `1-margin`. For unsigned
+prediction error, a random-tie winner predicts an answer before the
+outcome. Compute the winning softmax probability using a scale of six
+AMPA units and take its absolute difference from the observed binary
+reward. This is **unsigned surprise**, not a signed dopamine dip or
+a measured firing-to-release law. At-risk release uses 600 on first
+exposure or if the replay risk score exceeds 0.7, otherwise zero.
+Zero wake packets still receive the bath, glutamate and the one-second
+terminal attempt cost. Post-switch shuffled controls permute the same
+packet sizes within each update pass, not the result of each biochemical
+reaction. See [dopamine uncertainty and probability](https://doi.org/10.1126/science.1077349)
+and [predictive reward signaling](https://doi.org/10.1152/jn.1998.80.1.1).
+
+Final accuracy is the fraction correct for the current answers, with
+equal weight by group. `obsolete` counts changed cues still giving
+their old answer. `switchGain` is current minus obsolete recall in that
+group, not the fraction that switched. The timeline scores against
+the final answers even before the switch. Initial acquisition separately
+uses the original answers for the three experienced groups. Corrected
+information and all efficiency ratios use the Renewal convention. MI
+can reward consistent mistakes; inspect current accuracy, quiet recall,
+obsolete responses and loss together. Active spending excludes basal
+maintenance, not other costs of training. Hits are an uncalibrated
+combined proxy. No single objective or long-term optimum is assumed.
+
+## Synaptic renewal
+
+`#renewal` asks whether **organization** can outlive the **residents**
+of the synapse. It extends the [D1 signaling assay](#synaptic-memory)
+with a separate slow clock. It does not change the live cable or assume
+the earlier optional 48 h scaffold. No parameter below is a measured
+striatal memory lifetime, operating optimum or rate of human aging.
+The mechanisms are competing hypotheses, largely motivated by studies
+of other preparations.
+
+### Repeated episodes and partial recall
+
+The default preparation has 256 local zones in 128 neighboring pairs.
+Each zone has four D1 spines, one per possible answer. Each cue is a
+unique set of four distinct zones paired with a uniformly drawn answer.
+All four pairs of zone and answer receive addressed DA during training.
+The first 128 cues (A) use a randomly selected half of the zones. Two
+inputs of each later cue (B) come from this same pool, two from the
+complement. Vary this count from 0 to 4. Full overlap means shared
+*pools*, not four identical inputs or repeated labels. Two shuffled
+passes through A precede two through B. One presentation per 10 min
+step takes 3.56 model days. Rest instead of B preserves elapsed time.
+
+For each dose and seed generate a reusable library of whole acute
+responses. Use the same 96 background realizations for **every** source
+location, not disjoint sets of trials conditional on the answer. Each
+uses the finite-particle D1 solver and six-second cascade below, with
+aligned sites, 10.2 nM bath, common glutamate, 400 ms delay and full
+return accounting. Draw one complete four-spine response per input zone
+with replacement. The address chooses the physical source only. The
+unlinked control chooses a fresh independent source. With no packet the
+entire library is identical across addresses, including tonic noise.
+Reusing responses introduces correlations; a doubled library tests
+sensitivity. The fast pathway equilibrates separately for each replay;
+the slow spine, organelles and resource pools do not reset.
+
+For each local write integral W use `drive = clip((W - threshold)/0.006)`
+with default threshold 0.009; `clip` bounds to [0,1]. Multiply by funded
+fraction, residual calcium gate `1/(1+0.35 Ca)` and relative head size.
+Accumulate bounded induction with 0.42 h decay time. Multiply the acute
+tag by the funded fraction, calcium gate and an induction-dependent
+permission `floor+(1-floor)*H(stimulus,0.25)`, where
+`H(v,k)=v^2/(v^2+k^2)`. Tags decay in 40 min. These selective gates
+are **assumed**, chosen after a permissive pilot saturated most sites.
+They use no answer, ideal receptor subtraction or future data.
+Spontaneous activity adds an expected 0.1 single-site perturbations
+per step across the preparation (uniform drive 0 to 0.28, tag 0.5,
+320 ATP and 4 GTP requested). These are not extra DA packets.
+
+At each probe omit the fourth input. Each of the other three contributes
+four relative currents, rounded to 0.01 before summing. An intact site
+has `g=1+AMPA/12`, `I=1.1*g/(1+0.1*g/head^2)`; lost sites give zero.
+Head size moves 5% per step toward `1+0.35*AMPA/14`. Disabling remodeling
+fixes it at one in both induction and readout. Choose the largest summed
+current with seeded random ties held fixed over time. This is a
+prespecified partial-cue readout of **trained associations**, not a
+classifier trained on test labels, generalization to new associations,
+a measured somatic EPSC or a behavioral task. Probing is read-only.
+
+Compute categorical mutual information of intended and recalled
+answer minus mean MI from 99 permutations. Negative estimates indicate
+sampling noise. The sum score `N_cues * corrected bits/cue` is not
+joint channel capacity: cues share resources and inputs. Count cues
+correct both at marking and at the final probe. The corresponding
+shuffled-label expectation sums the empirical frequency of the predicted
+answer over cues whose two predictions agree. Report DA per excess
+retained only for positive differences. This measures two endpoints,
+not uninterrupted correctness or recovery of every association.
+
+### Molecular replacement
+
+* Two 12-subunit CaMKII rings per spine carry integer pT286 counts.
+  Model independent losses at hazard `1/life + (bound?0.035:0.5)`
+  per hour, coupling basal subunit replacement and dephosphorylation.
+  Phosphorylate free positions at `12*induction + auto*H(p,5) +
+  inter*H(other,5)` per hour and charge one ATP each. For a constant
+  hazard h over step dt use probability `1-exp(-h*dt)`. A subunit swap
+  exchanges one randomly chosen position in each ring, never increasing
+  their joint phosphate count. It is optional, as is inter-ring
+  phosphorylation. GluN2B binding requires at least three phosphorylated
+  positions and has 0.28 probability per step. Release occurs with
+  probability `dt/6 h` or at zero pT286. See [CaMKII and GluN2B](https://doi.org/10.1073/pnas.2402783121)
+  and [inter-holoenzyme phosphorylation without exchange](https://elifesciences.org/articles/86090).
+  Persistent autoactivation at low calcium is a hypothesis, not a settled
+  requirement. Neither mechanism models atomistic subunit motion.
+* Each local spine can hold 10 PSD-95, 6 PKM-zeta, 6 alternative
+  atypical PKC and 14 extra anchored AMPA equivalents. The atypical
+  kinase drive is `H(zeta+0.8*iota,2)` if the six ATP per copy per
+  step are available. In the absence of zeta the alternative transcript
+  fraction rises from 0.07 to 0.25, not a guaranteed rescue. These
+  represent persistent kinase recruitment, not explicit KIBRA kinetics.
+  See [KIBRA and persistent PKM-zeta action](https://doi.org/10.1126/sciadv.adl0030)
+  and [compensatory atypical PKC](https://elifesciences.org/articles/14846).
+* Sum `0.65*pT286_fraction + 0.52*kinase + 0.45*scaffold*H(PSD,4)
+  + 0.5*feedback*H(AMPA,6)` to obtain support S. Renewal is
+  `H(S^2,0.6^2)` or, in an additive control, `clip(S)`. It promotes
+  local transcripts, capture bids and AMPA recruitment. A late
+  disconnection removes just its specified term **after marking**,
+  without removing the molecules or their ongoing catalytic costs.
+  Late all removes all four terms. Stopping initiation instead permits
+  existing chains to finish. These are distinct interventions.
+* AMPA availability follows `round(1.3*PSD + 4*induction)` slots,
+  capped at 14. Recruit at most one from a mobile reserve with
+  probability `clip(0.15+0.55*induction+0.55*renewal)` when underfilled,
+  or release one with probability 0.35 when overfilled. Thus even
+  without self-templating, PSD still supplies slots. See [PSD-95 and
+  AMPA nanodomains](https://www.jneurosci.org/content/33/32/13204) and
+  [synaptic nanomodules](https://pmc.ncbi.nlm.nih.gov/articles/PMC5920789/).
+* At marking, label **resident extra AMPA, PSD-95 and both atypical
+  kinase pools**. Mean lives before stress are 6, 12 and 8.4 h respectively.
+  Loss hazards are multiplied by `1+load+0.2*ROS`. Labelled copies can
+  only decrease, including on release or spine loss. Unlabelled residents
+  can include newly recruited AMPA or cargo translated earlier. This
+  tracks continuous residence, not isotope recycling, every CaMKII
+  molecule or the entire proteome. Compare the label survival fraction
+  with Pearson correlation of current vs marked AMPA across *all* sites
+  including zeros (undefined for zero variance). A stable pattern can
+  contain no information about the intended answers.
+
+### Local translation and sharing
+
+Each zone starts with three individually indexed, unoccupied ribosomes
+and six transcript slots. A vacant mRNA decays with probability `dt/2 h`
+per step. Induction and renewal can add a transcript with probability
+`0.6*clip(induction+0.26*renewal)` at a cost of 60 ATP. Eligible cargo
+types are PSD, zeta and the alternative atypical PKC. At most one
+ribosome occupies a transcript here. An idle ribosome initiates with
+probability `0.45*repair`, choosing an available template by random
+cyclic scan. Charge one ATP and two GTP to initiate. Two paid steps of
+150 residues each complete one 300-residue product. Each residue costs
+one ATP to AMP and two GTP. The steps represent effective synthesis
+and delivery delays, **not measured elongation speeds**. A stalled
+ribosome retains its transcript and paid length.
+
+Cargo waits at least one step, can expire (`dt/1.5 h`) or hop between
+the paired zones (0.04 probability, 25 ATP). Each available site bids
+`tag*(0.4+induction)+renewal`, times 1.5 for the producer. Capture
+probability is the clipped sum of bids; a weighted lottery awards one
+product at most once. Charge 20 ATP and one GTP per capture, 12 ATP
+and one GTP per AMPA move. Private mode limits capture to the producer.
+Audit initiated = completed + busy, completed = expired + in transit +
+incorporated, and incorporated = current residents + losses (separate
+AMPA inventory). This is paired compartment transport, not a fully
+resolved dendritic tree or transcriptome.
+
+The separate two-zone neighbor experiment directly imposes a unit
+induction and tag at a strong site, then tag 0.75 without induction at
+one or three weak sites after an adjustable delay. Track the first weak
+site for 24 h in 128 replicates per seed. The isolated weak site cannot
+start its own translation by construction. Near means same zone, far
+means transport across the pair. No address MI or inferred DA dose
+applies to this protocol. See [branch-local capture](https://www.cell.com/neuron/fulltext/S0896-6273(10)00993-1)
+and [competition for products](https://doi.org/10.1073/pnas.1403643111).
+
+### Mitochondria, costs and injury
+
+One mitochondrial compartment supplies each pair of zones. For a
+capacity curve, integrate the existing `CellSystems.respiration`
+glycolysis/TCA/complex I-V equations at 10 ms for 70 s at a fixed
+relative ATP of 0.65. Average the final 10 s of production minus
+glycolytic investment at 33 supply values, then interpolate. This is
+a reduction of the cell solver, not a day-long integration of its
+fast substrate states. Position supplies weights 0.78 and 0.27,
+attenuated by mitochondrial damage. Calcium uptake fraction is
+`buffer*weight/(1+buffer*weight)`. Accumulated matrix calcium boosts
+capacity by up to 40%. Mobile compartments can move once per step,
+with probability proportional to motor rate and remaining health,
+biased toward recent demand and calcium. Charge 180 ATP per move.
+The [Rangaraju et al. study](https://doi.org/10.1016/j.cell.2018.12.013)
+motivates localized supply, not these distances or coefficients.
+
+Supply is `scale*(35+225*net_flux)` high-energy equivalents/s, with
+10,000 carryover capacity per zone. First pay baseline signaling from
+the equilibrated D1 ledger and constitutive turnover of 190,000 residue
+equivalents per spine (72 h half-life). Bill positive acute excess
+above six seconds of baseline; insufficient funding attenuates induction.
+Other work is debited locally. ATP equivalents are ATP + GTP + ATP-to-AMP
+events. Check initial + production = balance + overflow + spent; unfunded
+requests are not spent. Active totals exclude basal charges. Each DA
+packet separately pays the earlier one-second terminal cost and full
+escaped-DA return. This reuses initial terminal pools, not a continuous
+long-term axon. Converted DA includes baseline chemistry in those windows,
+not just released ligands. The no-dose control still pays for release
+attempts. Background and maintenance do not require extra phasic packets.
+
+An illustrative age index `clip(start+rate*elapsed_days)` limits NADPH
+replenishment and ATP-dependent proteostasis. Work, energy deficits,
+residual calcium and mitochondrial damage increase oxidative pressure.
+Repair reduces current load and mitochondrial damage but never subtracts
+cumulative hits. A stochastic pruning hazard increases with load,
+deficit and age times ROS; losses are permanent. See [synaptic
+bioenergetics and aging](https://pmc.ncbi.nlm.nih.gov/articles/PMC12550727/).
+This is a stress test, **not chronological aging**. Local hits integrate
+`0.14*ROS*(1+load)` per zone-hour. The combined proxy treats them as
+commensurate with bouton quinone/DOPAL adducts, an uncalibrated
+assumption. Report both separately and keep a presynaptic-only ratio.
+Reduced spending during energy failure is not increased efficiency.
+The cost window excludes most somatic, glial and long-term axonal work,
+and is not an organismal lifetime budget.
+
+## Synaptic memory
+
+`#memory` is a follow-up to [synapse targeting](#synapse-targeting). It
+tests three different claims: (1) a pathway can damp a background signal,
+(2) the *recent local history* helps distinguish the new signal, and
+(3) the distinction survives as a change in synaptic strength. None
+implies the next. All rate constants, copy numbers, gains, lifetime
+distributions and costs below are hypotheses unless indicated otherwise.
+This is a reduced D1 spine experiment, not an in vivo fit or a 24-hour
+simulation of all four cells, their inputs or their energy supplies.
+
+### From receptor binding to a local signal
+
+Four glial-channel spines each have 60 D1 sites. For the 0-100 ms
+particle window use the same finite field, background competition,
+ligand rebinding, DAT and source randomization as in Targeting. For each
+site integrate all occupied intervals, regardless of ligand origin, into
+10 ms bins (5 ms sensitivity). Outside that window extend the same site
+back to -4 s from its actual state at 0 and forward to +2 s from its
+state at 100 ms. Use exponential bath binding and unbinding waits with
+rates `kon*bath` and `kon*Kd`. The stationary two-state process is
+reversible. At 100 ms residual ligands can dissociate, but the subsequent
+free ligand bath is clamped: there is no further particle re-entry.
+
+The same five-input calcium replay from `spine-assay.js` feeds every
+location, starting 400 ms before release by default. The local and
+generated-anatomy editions can have different calcium. Denote normalized
+calcium `x=Ca/(0.08+Ca)` and filter it twice at 4/s for the priming
+signal `z`. Calcium dependence and a narrow eligibility window are
+motivated by [Yagishita et al.](https://doi.org/10.1126/science.1255514)
+and [Urakubo et al.](https://doi.org/10.1371/journal.pcbi.1008078);
+neither supplies the 24 h transfer function below.
+
+`memory-pathways.js` starts all sites at the same mean-bath operating
+point (2,000 s numerical warm-up), then runs the stochastic histories.
+No subtraction, spike time, target, or true pre-pulse snapshot enters
+the biochemical equations. For mean occupied count `B`, D1 fractions
+cycle between available `U`, GRK-phosphorylated `P`, arrestin-bound `A`
+and internal `I` with `U=1-P-A-I`. Default fluxes per second:
+
+```
+U -> P : 1.4 * B/60 * U       P -> U : 0.25 P
+P -> A : 0.6 P                A -> P : 0.1 A
+A -> I : 0.025 A              I -> U : 0.004 I
+G = B (U + 0.5 P + endosome I)
+```
+
+This changes **coupling**, not the physical binding surface. Keeping
+the surface replay fixed isolates transduction and neglects feedback
+from internalization to diffusion and occupancy. See [D1 phosphorylation
+and arrestin](https://pmc.ncbi.nlm.nih.gov/articles/PMC10095280/) and
+[D1 recycling](https://doi.org/10.1002/syn.20296). Endocytosis need not
+simply turn off signaling ([Kotowski et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC3417347/));
+`endosome` tests residual coupling, not an endosomal ligand simulation.
+
+### Two cAMP domains and the phosphorylation cycle
+
+Two equal 0.04 um^3 domains per spine have sources and first-order sinks
+(uM/s and /s respectively). Symbols AC and PDE below are activity
+multipliers, normally one. `H(v)=v^2/(1+v^2)`.
+
+```
+a = AC5 (0.12 + 1.2 G)          b = 32 AC1 z G
+local source = 1.65 a + b       slow source = 0.35 a
+d10 = 3.5 PDE10A                d4 = 3 PDE4 (1 + feedback f)
+local sink = d10 + d4           slow sink = 0.16 d10 + 0.12 d4
+df/dt = 2 PDE4 H(slow/0.48) (1-f) - 0.7 f
+```
+
+Use an implicit linear sink per time step. The pooled control combines
+the volumes and sums their sources and loss capacities. Neck exchange
+mixes each domain towards the four-spine mean by `1-exp(-neck*dt)`,
+conserving the sum; this is an effective shared shaft, not resolved
+intracellular diffusion. Slow cAMP activates the delayed PDE4 brake
+through a kinase proxy; zero feedback also removes its cycling cost.
+This is a candidate negative feedback mechanism, **not** a literal
+subtractor. Evidence for distinct striatal PDE functions comes from
+[Mota et al.](https://doi.org/10.1111/bph.15664) and for tethering from
+[Russwurm et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC4424333/).
+The [anchored PDE4 feedback motif](https://doi.org/10.1038/sj.emboj.7601113)
+is transferred from a different preparation.
+
+Local catalytic activity follows `H(local/0.48)` with 80 ms rise and
+220 ms fall. Mix anchored fraction `AKAP` locally and the remainder
+with the four-spine mean to give `K`. Zero anchoring is an intentionally
+extreme common signal; it is not a prediction about an AKAP knockout.
+See [Blackwell and colleagues' striatal model](https://doi.org/10.1371/journal.pcbi.1002383).
+The downstream reduction uses fractional states and default rates:
+
+```
+PKA = K/(1+2 T75)                  PP1 = 1/(1+8 T34)
+PP2B = scaleB (0.45 + 2 x)         PP2A = 0.13 scaleA (1+4 K+2 x)
+dT34/dt = 3 PKA (1-T34) - PP2B T34
+dT75/dt = 0.13 (1-T75) - PP2A T75
+dCaMK/dt = 8 x (1-CaMK) - 1.6 PP1 CaMK
+dS831/dt = 3 CaMK (1-S831) - 1.2 PP1 S831
+dS845/dt = 5 PKA (1-S845) - (PP1+PP2B) S845
+dtag/dt = 12 x CaMK (1-tag)
+write = integral z S831 S845 PKA dt
+```
+
+`darpp` multiplies both Thr rates. Disabling DARPP removes **both**
+Thr34 inhibition of PP1 and Thr75 inhibition of PKA. Holding its
+phosphorylation at rest instead retains both basal effects. These
+interventions need not agree. The Thr75 source represents Cdk5; see
+[striatal signaling review](https://pmc.ncbi.nlm.nih.gov/articles/PMC4120139/).
+`z` is calcium priming even when AC1 catalytic gain is zero.
+
+The fixed-state controls equilibrate first and freeze only the chosen
+D1 fractions, PDE4 feedback state or DARPP phosphosites, retaining
+their resting cycle costs. Other reactions still respond. A separate
+history control uniformly permutes the four entire pre-pulse receptor
+histories within each decision, leaving post-pulse binding, calcium,
+labels and capture random numbers intact. It breaks temporal continuity
+at zero, so is a counterfactual diagnostic, not a proposed physiology.
+It tests the usefulness of matching prior state to the right spine, not
+whether all integration is dispensable.
+
+### Finite persistence and observables
+
+Explicit signaling ends at +2 s. Thereafter use sampled event times,
+not a millisecond cable run. Each of 40 candidate slots per spine has
+induction probability `q=1-exp(-gain*write)`, gain 60. Independently
+draw an early AMPA assignment with probability q (1,200 s mean life)
+and a soluble product with probability `q*translation`. Synthesis wait
+has mean 90 s; free product expires after 1,800 s on average. The
+capture hazard `tag(t)/120` decays with the tag's 2,400 s time constant;
+invert its integrated hazard from the synthesis time and compete with
+expiration. Require `made = soluble + scaffold + lost` at every age.
+Each surviving scaffold can recruit one AMPA equivalent and one actin
+unit after mean 180 and 600 s waits. After scaffold loss the recruited
+units depart after mean 600 and 1,800 s respectively. Early and recruited
+AMPA on the same slot count only once for strength. The cost counts
+the attempted trafficking of both. Waits are exponential.
+
+Reference scaffold life is 7,200 s as in the earlier capture model.
+The optional long-lived fraction draws a different mean life (default
+48 h for that fraction). This is a **sensitivity test**, not evidence
+that one pulse creates these products or that their identity persists
+for days. Protein lifetimes alone do not establish memory lifetimes.
+No replay, other learning, local competition for shared proteins, sleep,
+pruning or homeostatic scaling is simulated. The same event history
+is sampled at 1,800, 14,400 and 86,400 s after DA.
+
+Each spine starts with 32 constitutive AMPA equivalents and 40 actin
+units. Add stationary half-occupied background pools of 16 and 20
+independent sites, respectively, with correlation times 900 and 3,600 s.
+These assumed fluctuations avoid decoding infinitesimal residuals after
+exponential decay. Split 100 AMPA equivalents into the existing 60/40
+GluA pools, partition unbound receptors 1:2 surface/recycling and use
+`SpineDynamics.apply` on a 0.55 um head, 0.15 um neck and 100 MOhm
+reference resistance. For anchored AMPA `N` and actin units `F`:
+
+```
+g = N / 40
+head = 0.55 (1 + 0.9 (F/100 - 0.5))
+R = 100 / (1 + 0.65 (F/100 - 0.5))^2
+strength = 1.1 g / (1 + 0.001 R g)
+```
+
+Strength represents relative current through a 1 nS reference synapse
+in series with the neck, not a somatic voltage or behavioral outcome.
+For each measure separately encode the largest of four values or a tie.
+Compare with D1 dwell over 100 ms, ideal change from the true initial
+count, PKA area over 0-500 ms and write. Neither early benchmark trains
+or drives the late observer. Use the targeting estimator below with a
+single five-symbol lane: subtract mean MI of 199 shuffled label sets
+from full-sample categorical MI. Accuracy, confusion and smoothed
+predictive log bits use the held-out half only. These quantities are
+different; this is not the MI of an unrestricted continuous response.
+
+### Memory resource ledger
+
+- DA released is the imposed, funded packet. DA converted is net entry
+  into DOPAL, DOPAC, irreversible adducts and exported products over
+  one second: `units*(DOPAL-0.5+DOPAC+dD+dQ+exported)`. This includes
+  baseline flux, not just pulse molecules. It excludes reversible redox
+  intermediates, unreturned escape and DA still available for reuse.
+  TH changes endogenous synthesis, not packet size. Report synthesis
+  separately. Default accounting returns escaped DA at 100 ms; local
+  only is a separate assumption. Hits are `units*(dD+dQ)` in this same
+  presynaptic window, not all cellular damage, death or toxicity risk.
+- Six seconds across four spines: charge one ATP per cAMP synthesized
+  and forward phosphorylation event. Scale by 60 D1 sites, 12 PDE4,
+  80 DARPP, 60 CaMK and 60 GluA substrate equivalents per spine.
+  G protein activation costs `6 G` GTP/s. Internalization and recycling
+  respectively cost 8 and 5 ATP plus 2 and 1 GTP per receptor. These
+  stoichiometries and pool sizes are illustrative. No refund for
+  dephosphorylation or hydrolysis.
+- Active costs add the one-second bouton ATP ledger, 12 ATP + 1 GTP per
+  induced AMPA move, 4 ATP per actin change, 20 ATP per lost product
+  and 300 residues per newly translated product. Count one ATP to AMP
+  and two GTP per residue, or four high-energy equivalents
+  ([translation](https://pmc.ncbi.nlm.nih.gov/articles/PMC7147887/);
+  [synaptic energy estimates](https://doi.org/10.1152/jn.00092.2019)).
+  Active is not baseline-subtracted.
+- Gross costs additionally extrapolate the mean-bath resting flux from
+  +2 s to each endpoint. Charge constitutive protein replacement at
+  `ln(2)/(72 h)` for `140000 + 16000 darpp + 12000 AKAP + 8000 split
+  + 12000 GRK + 9000 arrestin` residue equivalents per spine over the
+  full interval starting at -4 s, plus 300 residues for each long-lived
+  scaffold over its actual residence. The assumed half-life is motivated
+  by [cultured synaptic proteins](https://pmc.ncbi.nlm.nih.gov/articles/PMC3642143/).
+  Costs do not feed back on resource supply. The warm-up sets initial
+  conditions, not extra elapsed time. Stationary background exchange
+  noise is not separately billed as trafficking. No full-day axon, soma,
+  glial, ATP resynthesis, transcription or downstream damage budget.
+- Ratios divide corrected bits by **mean cost per decision**, never by
+  a favorable selected trial. Report ATP molecules, GTP and high-energy
+  equivalents separately; `equivalents = ATP + GTP + translated residues`
+  includes the second phosphate cost of ATP to AMP. Per-release values
+  are undefined without a pulse. Charging a day of maintenance to one
+  decision is a deliberately expensive boundary, not a marginal cost
+  of learning continuously.
+
+## Synapse targeting
+
+`#targeting` is a separate stochastic, open-boundary experiment. It asks
+if a local observer can recover one of four addresses from receptor
+signaling, not how a dopamine neuron selects that address in the first
+place. All four spines are assumed equally eligible. There is no
+target-specific glutamate signal. In linked mode only the source opposite
+the chosen spine releases. Unlinked mode picks the source independently.
+This measures spatial routing under a favorable addressing assumption,
+not information about reward or demonstrated reinforcement in vivo.
+
+### Geometry and encounters
+
+`target-field.js` uses a rectangular lattice of 41 x 17 x 15 voxels, each
+100 nm on a side. The wide control adds five cells on every outer face.
+A shaft, spines with necks and heads, an axon and four swellings exclude
+volume. The centers are spaced 1 um apart. Optional astrocytic sheets
+and perforated fingers restrict paths without moving the sites. These
+fixed barriers have no glial metabolism. The depth slider shows an actual
+slice. The walk viewer connects XY locations at *all* depths; it can
+therefore appear to cross a solid present in one slice. A molecule leaving
+the box has **escaped the local domain**, not necessarily been taken up.
+There is no re-entry, infinite-tissue prediction or continuum limit claim.
+
+Each particle starts at its own emission time sampled by inverse CDF
+from the fresh high-Ca `#waveforms` profile. All doses are integer
+counts. The 0.6 ms switching and 2.6 ms fixed pores are aligned by mean
+emission time and normalized to the same count. These are prescribed
+shapes, not the old 160-event mean. Indexing random streams by decision
+and molecule shares emission quantiles and walk variates across arms.
+Clocks, target order, ambient binding, prior observations, random
+addressing, decoder ties and shuffled labels have separate streams.
+
+Simulate a continuous-time lattice reaction/diffusion process. With
+spacing h in um, each direction has jump intensity D/h^2 per second,
+default D=310 um^2/s. A solid reflects that proposal. For each receptor
+or transporter copy j in the voxel add `kon_j * 0.0016605 / h^3` per
+second, using `kon` in /uM/s. Fluid voxels already represent accessible
+volume; do **not** divide again by the radial model's extracellular
+volume fraction. Draw exponential waiting times and sample competing
+events in proportion to their intensities. Paths advance independently
+until a reaction proposal, then a priority queue resolves all such
+proposals and unbinding events in time order. Busy-site proposals are
+null events. Pulse molecules pause while bound, resume in the same
+voxel on dissociation and can bind repeatedly. End at 100 ms and
+require both integer equalities:
+
+```
+dose = free + bound + captured + escaped
+pulse binding events = unbinding events + bound
+```
+
+This is a finite-resolution encounter model, not molecular dynamics.
+Changing h would change the physical interpretation of a reactive patch.
+The 100 nm offset and five-patch controls test sensitivity to placement;
+they are not grid convergence tests.
+
+### Sites and noise
+
+The mixed sensor array uses 32 D1, 12 D2, 4 D3, 4 D4 and 8 D5 copies
+per spine. Pure D1 or D2 controls retain 60 total sites. Use the
+[pulse timing](#equal-dose-pulse-timing) kinetic constants and gains.
+All copies are discrete and can each hold one ligand. Diffuse receptors
+occupy exposed head-adjacent voxels. Aligned copies face the pore,
+one grid interval from emission. Alternative layouts move the cluster
+100 nm laterally, spread it across five neighboring voxels, or displace
+it to a side face. Clusters are effective capture volumes, not a claim
+that a specified number of receptors physically fit in one patch.
+
+The 10.2 nM background is a separate reservoir. Each empty receptor can
+bind from the bath at `kon * bath` and all ligands dissociate at
+`kon * Kd`. Initial ambient occupancy is Bernoulli with probability
+`bath / (bath + Kd)`. Ambient unbinding returns to the reservoir. These
+molecules compete, contribute to signaling and are **not** credited
+as released DA or DAT flux. Changing bath also changes mean occupancy,
+not just its variance.
+
+DAT copies are distributed across accessible axon and bouton surfaces,
+or moved onto axonal regions between the heads at the **same count**.
+Doubling is a separate comparison. Each available transporter captures
+a particle irreversibly, then remains unavailable for an exponential
+cycle. The reference effective association constant is 1 /uM/s; recovery
+is 1.5/s, motivated by [rotating disk measurements](https://pubmed.ncbi.nlm.nih.gov/8185677/).
+The association and turnover controls are sensitivities, not fitted
+values at individual boutons. Uptake is charged on capture, not when
+the transporter has recovered. The absorbing boundary competes with
+uptake; a negligible local DAT effect need not imply negligible
+clearance at tissue scale.
+
+### What the observer sees
+
+For each spine integrate Gs-like `D1 + 0.75 D5` and Gi-like
+`D2 + 0.7 D3 + 0.6 D4` occupied-site counts over 100 ms. Optional
+heteromer attenuation subtracts a fraction of the overlap time
+from both lanes of each co-located D1/D2 pair. Pairing is one-to-one,
+off by default and does not alter binding. The mixed array is a
+hypothetical sensor, **not** an assertion of D1-D5 coexpression or
+native D1-D2 heteromers in a typical adult MSN.
+
+The level observer uses the integrals. The change observer subtracts
+100 ms times the pre-pulse occupied-site signal. It has an ideal local
+reference, not a pulse-molecule label. For a reference L seconds old,
+draw the prior occupancy of each site conditional on its actual state
+b at t=0. The stationary two-state chain is reversible, so the probability
+is `rest + (b-rest) exp[-L kon (bath+Kd)]`. This changes the readout
+without changing a single molecular trajectory. It does not implement
+a physical memory circuit or price the ATP to remember the baseline.
+Four-repeat pooling averages four independent responses to the same
+address before decoding, with fresh initial states and four full costs;
+it is not a four-pulse train in one continuous cell.
+
+For each pathway use the index of its largest integrated response,
+with an additional symbol for no unique winner. The pair R has at most
+25 states. This lossy, label-independent readout is defined before any
+training. Balance and independently shuffle the four target labels T in
+both halves. Compute the empirical mutual information in bits on the
+full categorical sample:
+
+```
+rawBits = sum p(t,r) log2[p(t,r) / (p(t) p(r))]
+bits    = rawBits - mean(rawBits after 199 random target permutations)
+```
+
+The correction estimates finite-sample bias under independence. It is
+not an unbiased estimator for every alternative. Preserve negative
+estimates near zero. The permutation tail uses `(1 + exceedances)/200`
+without multiple-test correction. Maximum true information is 2 bits.
+Independently fit a categorical lookup table on the first half. Decode
+the other half by the most frequent training target for R, randomizing
+ties, with 25% chance accuracy. `logBits` is test mean
+`log2(4 (n_train(t,r)+1)/(n_train(r)+4))`, a smoothed predictive log
+score relative to uniform. A poor decoder can score below zero. The
+matrix contains only held-out decisions. Neither readout measures
+the full continuous response information or retained AMPA.
+
+### Cost boundaries
+
+Debit the actual pulse count from an independently initialized regime-1
+bouton. Replay one AP and 1 s of the existing 5 ms-step mixed terminal
+chemistry, returning local DAT captures in their 5 ms bins. Sum ATP spent
+and expected irreversible DOPAL + quinone protein adducts in molecule
+equivalents. Check carbon, ATP and redox balances. A second scenario
+returns **all escaped molecules** to the same terminal at 100 ms as
+an extra uptake charge. Neither scenario assumes that receptor-bound
+molecules have already returned. Divide bias-corrected bits by the
+mean released count, gross ATP or expected hits per decision, not by
+individual random hit counts. No DA gives an undefined per-DA ratio.
+The scenarios do not include costs of the rest of the cell, receptor
+or DAT production, the decoder, or full inventory restoration. The
+short local-cost window can favor large pulses simply because little
+of the escaped DA returns. Always inspect the alternate budget.
+
+Evidence motivating these tests includes [receptor puncta near DA
+varicosities](https://doi.org/10.1126/sciadv.aei0203), [DAT
+nanodomains](https://www.cell.com/cell-reports/fulltext/S2211-1247(22)01272-4),
+[spatially heterogeneous uptake](https://pmc.ncbi.nlm.nih.gov/articles/PMC5804147/)
+and [evidence against adult D1/D2 heteromers](https://pmc.ncbi.nlm.nih.gov/articles/PMC4492915/).
+They do not establish the assumed dimensions, site numbers, glial
+boundaries, paired gain or decoder.
+
 ## Equal-dose pulse timing
 
 `#waveforms` sends the **time course**, not the aggregate packet, from

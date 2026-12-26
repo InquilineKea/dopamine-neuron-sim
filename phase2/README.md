@@ -1,5 +1,844 @@
 # Phase 2: terminal defenses
 
+## Memory selection
+
+**Which synapses deserve continued maintenance when rewards change?**
+The simulator cannot tell from inactivity alone. Reducing molecular
+renewal saved energy. Coupling it to active removal also erased some
+still-useful memories. Across two seed cohorts the full policy gave
+more correct responses on reversed cues, but no clear improvement in
+overall recall or information per resource. This is a model tradeoff,
+not evidence that a particular protein assigns biological value.
+
+Open `index.html#selection` or **VMAT2 lab -> Memory selection**.
+[Methods, evidence and model boundaries](../sources/pathway.md#memory-selection)
+include the kinetic rules, molecular ledgers and task schedule.
+
+### What counts as useful?
+
+Each reference preparation has 1,024 spines in 256 zones. It learns
+192 four-input associations twice. At the switch we label the resident
+proteins, then change the reward for 64 cues, keep practicing another
+64, leave 64 quiet but still useful, and introduce 64 new ones. Two
+update passes are followed by three days without wake teaching (11
+simulated days total). At testing, only three of four inputs vote.
+Chance is 25%. The final answer key is used for all timeline points,
+while initial performance uses the original key on experienced cues.
+An obsolete response is the former answer on a reversed cue. A change
+to *another wrong answer* is not a successful update.
+
+The first study used 41 conditions and 12 seeds. We then tested the
+combined policy against individual omissions and cost controls using
+11 conditions on **12 different seeds**. The summaries below are
+means over seeds, not independent samples of all presentations. Paired
+95% t intervals use 11 degrees of freedom within a study. These are
+exploratory intervals without multiplicity correction, not biological
+uncertainty. The second study was selected after seeing the first.
+
+### Main experiment
+
+| Policy | Practiced | Quiet | Changed | New | Obsolete | Overall | Post-switch active eq, millions |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Equal-access reference | 38.0% | 34.2% | 27.3% | 34.9% | 29.4% | 33.6% | 273.3 |
+| Local confidence gate | 40.9% | 33.2% | 27.9% | 33.2% | 28.8% | 33.8% | 229.4 |
+| Gate + active clearance | 37.2% | 29.2% | 32.6% | 31.9% | 25.9% | 32.7% | 208.4 |
+| Add priority replay | 40.1% | 32.4% | 32.2% | 34.9% | 28.8% | 34.9% | 215.8 |
+| Add tether + error-sized DA (all five) | 37.1% | 34.0% | 35.2% | 34.0% | 25.5% | 35.1% | 218.5 |
+
+**Selective renewal.** Local evidence combined recent calcium/D1
+coincidence, prior coincidences on distinct steps and pT286. Eligibility
+altered new transcript drive, capture bids and AMPA recruitment. Local
+gating saved 43.9 million active equivalents after the switch [40.3,
+47.5 million] but rotating confidence one spine around each zone saved
+almost the same amount (228.4 million spent). The local-minus-rotated
+recall difference was +0.98 percentage points [-0.84, +2.79]. The
+energy saving is primarily evidence for reducing work, not a unique
+benefit from identifying the correct spine.
+
+**Forgetting.** Isolated Arc, Homer1a, calcineurin, proteasome,
+autophagy and complement arms gave 33.0%, 34.4%, 33.5%, 33.2%,
+33.4% and 33.6% overall. Complement alone rarely reached the assumed
+pruning threshold (0.17 lost sites per preparation). With all six routes
+but no gate, new learning reached 38.4%, quiet recall 31.1%, and 11.5
+spines were pruned. With the gate and all routes together, 28.6 were
+pruned and quiet recall fell 5.1 points [-9.2, -0.95] vs reference.
+The latter condition internalized about 12,770 AMPA equivalents via
+Arc/Homer1a. Counting ordinary slot loss too, 25,893 were reused rather
+than newly delivered. These are trafficking events, not unique molecules
+or recovered ATP. With seven instead of three rest days, the gate plus
+clearance lost 76.1 sites, with 29.2% quiet recall and 22.5% obsolete
+responses vs 32.3% and 29.6% in the duration-matched reference.
+
+**Sleep.** At 24 events per night for seven nights, random vs priority
+reactivation without new phasic DA gave 34.2% vs 32.6% overall.
+Priority minus random was -1.63 points [-3.57, +0.31]. Pairing a cue
+with another cue's episodic activity lowered accuracy to 30.7%.
+Adding 300 or 600 DA per reactivated zone gave 33.7% or 34.6%.
+Supervised re-teaching reached 33.3% and cost 403,200 additional DA;
+priority replay minus re-teaching was -0.72 points [-2.52, +1.08].
+This does not demonstrate equivalence. Replay helped more in the
+gate-plus-clearance context (+2.18 points [+0.26, +4.10] vs none).
+The episodic trace is an assumed external memory with no independent
+decay between visits. No hippocampal network or sleep physiology was
+simulated, and only the branch-side cost of its input is charged.
+
+**Mitochondria.** Tag-biased movement increased the fraction of integrated
+confidence near a mitochondrion from 51.0% to 59.5%, compared with 42.3%
+for the opposite bias. Overall recall changed by +0.75 points [-1.38,
++2.88]. At 0.91 supply, placement increased from 53.5% to 58.7% but
+recall was 28.0% vs 28.3%. Getting the organelle to the tag is distinct
+from getting it to information that will be useful later.
+
+### Packet size and allocation
+
+All wake presentations use four packets. After common acquisition
+(921,600 DA), release can depend on exposure count, current response
+margin, unsigned outcome surprise, or risk of losing a once-strong
+response. The latter can skip the phasic packet. The following are
+**post-switch** DA costs without sleep reinforcement:
+
+| Wake policy | DA released | Overall | Changed | New |
+|---|---:|---:|---:|---:|
+| Fixed 300 | 460,800 | 31.1% | 26.8% | 28.5% |
+| Fixed 600 | 921,600 | 33.6% | 27.3% | 34.9% |
+| Fixed 900 | 1,382,400 | 35.4% | 30.3% | 40.2% |
+| Novelty | 691,200 | 33.1% | 26.0% | 36.5% |
+| Uncertainty | 1,085,000 | 34.5% | 32.3% | 36.6% |
+| Prediction error | 974,600 | 34.2% | 30.6% | 34.9% |
+| Same error packets shuffled | 974,600 | 34.4% | 29.3% | 35.2% |
+| At risk | 537,400 | 32.9% | 26.4% | 34.2% |
+| Same risk packets shuffled | 537,400 | 32.5% | 26.3% | 34.5% |
+
+At-risk release saved 41.7% of post-switch DA relative to fixed 600.
+But rearranging the same doses randomly within each pass gave almost
+the same recall. The risk rule beat its shuffle by only 0.36 points
+[-1.13, +1.85]. Prediction error vs its shuffle differed by -0.13
+points [-1.86, +1.60]. These controls match integer dose counts and
+presentation times, not stochastic internal costs. The unlinked control
+gave 24.5% and -0.0035 corrected bits; no DA throughout gave 25.3% and
+0.0020 bits. Removing only post-switch DA left 30.4% overall but just
+22.1% correct on changed cues vs 32.8% still giving the obsolete answer.
+
+### Independent seed check
+
+These runs had 43.1% initial recall on the three trained groups,
+compared with 40.2% in the first study. Compare within, not across,
+cohorts. In the table, omissions are from the all-five condition.
+Removing the gate still lets local confidence influence vulnerability
+and mitochondrial placement. Removing replay does not remove the sleep
+window for Homer1a. Each policy can alter future doses through feedback.
+
+| Policy | Overall | Changed | Obsolete | Quiet | Post-switch DA | Post-switch active eq, millions |
+|---|---:|---:|---:|---:|---:|---:|
+| Reference | 34.7% | 30.2% | 29.7% | 33.2% | 921,600 | 276.2 |
+| All five | 35.3% | 36.2% | 24.5% | 31.0% | 969,800 | 220.8 |
+| No gate | 36.7% | 31.4% | 29.0% | 33.7% | 987,500 | 281.5 |
+| No clearance | 34.4% | 31.5% | 30.7% | 31.6% | 970,100 | 237.3 |
+| No replay | 35.0% | 33.3% | 25.8% | 29.2% | 968,400 | 212.3 |
+| No tether | 35.8% | 35.8% | 23.7% | 32.6% | 968,800 | 219.8 |
+| Fixed packets | 35.7% | 33.6% | 27.2% | 30.1% | 921,600 | 218.4 |
+| Random replay | 34.9% | 35.7% | 24.7% | 31.9% | 971,900 | 220.9 |
+| Shuffled error packets | 34.1% | 31.8% | 27.7% | 32.3% | 969,800 | 220.1 |
+| Risk packets | 32.5% | 28.8% | 30.3% | 32.0% | 584,000 | 210.1 |
+| Shuffled risk packets | 34.0% | 30.7% | 27.6% | 34.9% | 584,000 | 211.7 |
+
+The all-five condition saved 20.0% of post-switch active work, but used
+5.2% more post-switch DA. Overall recall differed by +0.59 points
+[-2.18, +3.35]. The changed-cue advantage was +5.99 points [-1.19,
++13.17], in the same direction as +7.81 [+3.47, +12.15] in the first
+study but uncertain on its own. Compared with shuffled error packets,
+changed-cue accuracy improved by 4.43 points [+0.57, +8.28] without
+a clear overall advantage. Random replay again performed similarly
+to prioritized replay. No single omission clearly impaired overall recall.
+
+Across the two cohorts, a descriptive pooled comparison of the identical
+reference and all-five conditions (24 paired seeds) gives 34.1% vs
+35.2% overall; changed-cue accuracy 28.8% vs 35.7%; obsolete responses
+29.6% vs 25.0%. The strongest reproducible change was **what the system
+spent**, not a general improvement in information efficiency. Full-run
+gross energy changed only from 37.03 to 36.97 billion equivalents because
+baseline upkeep dominated. Full-run damage proxy fell from 1,201 to 1,197.
+The following efficiencies are mean per-seed ratios of 256 times corrected
+per-cue MI to **full-run** costs. They are not independent memory capacities.
+
+| Pooled policy | Bits/cue | Bits / 1k DA | Bits / 1k converted | Bits / billion ATP | Bits / hit proxy |
+|---|---:|---:|---:|---:|---:|
+| Reference | 0.0398 | 0.00553 | 0.237 | 0.302 | 0.00849 |
+| All five | 0.0415 | 0.00565 | 0.240 | 0.315 | 0.00888 |
+
+All four paired efficiency intervals include zero difference. The
+separate bouton and dendritic costs are estimates, not lifetime doses
+or measured injury. A lower active bill alone is not an optimum.
+
+### Reproduce selection
+
+```
+node --test phase2/selection.test.cjs
+node phase2/selection.cjs report
+node phase2/selection.cjs report --check
+node phase2/selection.cjs report --csv
+node phase2/selection.cjs study
+node phase2/selection.cjs study --check
+```
+
+`phase2/selection.ndjson` contains 492 summaries with timelines
+(6.4 MB; seeds 151, 307, 593, 673, 809, 1151, 1487, 1847, 2069, 2687,
+3533, 4547). `phase2/selection-check.ndjson` contains 132 more (1.7 MB;
+181, 397, 661, 757, 919, 1289, 1571, 1987, 2459, 2843, 3691, 4813).
+`study` writes a fresh NDJSON stream to stdout using local worker
+threads; redirect to a new file to preserve the archived runs. `report`
+checks settings, budgets, identical acquisition within matched sets and
+equal packet counts in dose controls. The simulator checked molecular
+balances at each checkpoint. The largest relative branch energy residual
+was below 8.63e-12. Combined: 479,232 wake presentations, 32,256 sleep
+reactivations, 2,016 supervised night presentations and 159,744 final
+probes, including matched comparisons. The GUI exports individual event,
+cue and site rows. The public build uses a generated calcium trajectory,
+not the research traces behind these tables.
+
+## Synaptic renewal
+
+**Can the same associations survive turnover without additional DA
+packets?** In the selective, renewing model, yes. After five days only
+4 of 74,360 marked residents remained across six seeds. Partial cues
+still recalled **39.6%** of the intended answers (25% chance). With
+identical training but no subsequent feedback into recruitment, recall
+was **25.5%**. This tests a proposed mechanism in a reduced model, not
+the necessity of an individual protein in an animal.
+
+Open `index.html#renewal`. The [model notes](../sources/pathway.md#synaptic-renewal)
+detail the kinetics, sources, options and limitations. During training,
+four zones receive a 600-molecule packet each. A random target selects
+the release site within each zone. Each zone has four competing D1
+spines. At recall only **three** input zones vote from their integrated
+strength. There is no DA pulse, answer key or plasticity at recall.
+This probes familiar associations under missing input, not generalization
+to unseen associations. The fixed readout needs no classifier fitting.
+
+### Pulse-chase and the maintenance test
+
+Reference: 256 associations in two sets, 256 zones (1,024 spines),
+two training passes per set, two B inputs from the A pool, one
+presentation per ten minutes. After 3.56 simulated days, label the
+resident extra AMPA, PSD-95 and atypical kinase equivalents, then follow
+their replacement. No new phasic DA is delivered in the default chase.
+Basal signaling, turnover and spontaneous perturbations continue.
+
+| Time since marking | Label left | AMPA pattern r | Correct | Corrected bits/cue |
+|---|---:|---:|---:|---:|
+| At marking | 100% | 1.000 | 40.2% | 0.0791 |
+| Day 1 | 6.29% | 0.912 | 41.1% | 0.0862 |
+| Day 2 | 0.720% | 0.904 | 40.0% | 0.0769 |
+| Day 3 | 0.094% | 0.889 | 39.0% | 0.0656 |
+| Day 5 | 0.0051% | 0.866 | 39.6% | 0.0701 |
+| Day 14, extended run | 0% | 0.770 | 40.3% | 0.0848 |
+
+Percentages are means of per-seed ratios. No marked AMPA remained
+at day 5. The label tracks residence, not synthesis date: unlabelled
+copies can come from the mobile pool. It does not track all proteins,
+CaMKII subunit identities or stable anatomical structure. Pattern r
+is correlation of AMPA counts against the marked distribution. **A
+stable pattern need not be useful**: independent-source controls had
+r = 0.855 but -0.0037 corrected bits/cue and 26.5% accuracy.
+
+The following conditions have **identical histories through marking**.
+Each late disconnection removes a contribution to the feedback signal,
+not every action of a protein. The intervals are paired differences in
+bits/cue, intact minus altered.
+
+| After marking | Day 5 correct | Bits/cue | Difference, 95% seed interval |
+|---|---:|---:|---:|
+| Intact | 39.6% | 0.0701 | reference |
+| Disconnect CaMKII | 38.9% | 0.0607 | +0.0094 [-0.0283, +0.0470] |
+| Disconnect PSD-95 | 40.5% | 0.0811 | -0.0110 [-0.0284, +0.0064] |
+| Disconnect atypical PKC | 41.0% | 0.0894 | -0.0194 [-0.0562, +0.0175] |
+| Disconnect AMPA feedback | 38.5% | 0.0611 | +0.0089 [-0.0163, +0.0342] |
+| Disconnect all four | 25.5% | -0.0010 | +0.0710 [+0.0268, +0.1153] |
+| Stop new local translation initiation | 25.3% | -0.0004 | +0.0705 [+0.0264, +0.1146] |
+
+The day-5 reference interval is 35.4-43.8% correct and 0.0287-0.1114
+bits/cue. No individual late interruption clearly isolated a necessary
+route. Multiple routes can maintain the assumed feedback function.
+The negative controls are not proofs of biological redundancy.
+
+### Competing mechanisms from the start
+
+Removing pathways *before* training can change acquisition as well as
+maintenance. With no other feedback, CaMKII autophosphorylation alone
+gave -0.0004 bits/cue. Allowing subunit swaps gave 0.0009, adding
+inter-complex phosphorylation instead gave 0.0398, and permitting
+GluN2B binding instead gave 0.0909. The GluN2B vs bare CaMKII difference
+was +0.0913 [+0.0480, +0.1345]. GluN2B vs the combined model was
++0.0209 [-0.0179, +0.0596]. Swaps redistribute existing phosphate;
+they do not create it. The assumed reduction of dephosphorylation
+while bound is important to this comparison.
+
+The isolated PSD-95, PKM-zeta and AMPA feedback arms all approached
+chance at these gains. In the combined model, removing zeta while
+increasing alternative atypical PKC availability yielded 0.0720 bits;
+removing both yielded 0.0841. Neither contrast clearly differed from
+intact. The gains and cooperative threshold differ between pathways:
+these are not potency-matched experiments or a ranking of real proteins.
+
+### Shared resources and mitochondrial position
+
+Separate neighbor experiment, 128 pairs per seed. Give one spine
+prescribed strong induction and a neighboring site a weak tag one hour
+later unless stated. The tagged recipient cannot initiate translation
+on its own at the outset. Near means a common pool; far means cargo
+transport across zones. Additional competitors are weak tags in the
+same pool. Follow the first weak site, not the best responder.
+
+| Condition | Captured any product by 4 h | Extra AMPA present at 24 h |
+|---|---:|---:|
+| Weak alone | 0% | 0% |
+| Near donor | 46.0% | 7.42% |
+| Far donor | 7.42% | 0.39% |
+| Nearby donor, private capture | 0% | 0% |
+| Near donor, three weak sites | 37.6% | 5.86% |
+| Near donor, four-hour delay | 70.6% | 25.1% |
+
+The near donor improved early capture over the far donor by 38.5
+percentage points [32.2, 44.9]. Extra competitors reduced early capture
+by 8.3 points [3.7, 13.0], but the 24 h difference was uncertain.
+The four-hour delay helped here: a persistently active donor accumulates
+cargo in this model. Do not infer an optimal biological delay from it.
+Sharing also has a cost: restricting capture to producers in the main
+association task yielded 0.1035 instead of 0.0701 bits/cue. Helping a
+weak neighbor need not preserve the right answer.
+
+At 0.86 supply scale the same local donor produced 46.0%, 32.2% and
+0% early recipient capture with the mitochondrial compartment near,
+mobile and far respectively. The donor zone completed 112.4, 49.3
+and 0.47 products. This challenge straddles the assumed energy threshold.
+At normal supply the full-task mobile vs stationary difference was only
++0.0016 bits [-0.0249, +0.0280]. Disabling calcium buffering gave
+0.0929 bits vs 0.0701 intact, not a clear benefit for buffering.
+One ribosome instead of three gave 0.0547 bits; one transcript slot
+instead of six gave 0.0564. Eliminating local ribosomes gave -0.0004.
+
+### Acquiring and losing associations
+
+Set A accuracy rose from 26.7% before training to 36.7% after one pass
+and 41.8% after two. After B training, B reached 45.6% and A fell to
+34.8%. A matched wait without training B left A at 39.6%. A ended at
+40.0% with disjoint pools vs 31.3% with fully shared pools: an 8.7
+point loss [6.0, 11.4] at equal DA. Full overlap left 0.0166 bits/cue
+at day 5 vs 0.1040 for disjoint pools. Disabling head remodeling did
+not establish a change in B acquisition: enabled minus disabled after
+both B passes was +0.5 percentage points [-5.1, +6.1].
+
+With identical training, a silent vs noisy chase (one background
+perturbation per step) gave 40.7% vs 34.2% correct and AMPA r = 0.921
+vs 0.541. The information difference was +0.0545 [+0.0299, +0.0790].
+Spreading the same workload over 512 rather than 256 zones gave
+47.5% and 0.1789 bits, but about twice the gross energy and local
+oxidative cost. The gain per DA was clearer than per ATP-equivalent
+or damage proxy. Reducing the induction threshold from 0.009 to
+0.003 gave -0.0030 bits; 66.9% of spines then had at least ten extra
+AMPAs vs 47.0% in the reference. Potentiating broadly is not specificity.
+
+### Rehearsal, damage and cost boundaries
+
+The score for the following efficiencies is 256 times the corrected
+per-cue MI, **not joint memory capacity**. Each column divides the score
+by a separate cumulative cost. Ratios are averaged across seeds.
+
+| Strategy | Correct | Bits / 1k DA released | Bits / 1k DA converted | Bits / billion ATP | Bits / hit proxy |
+|---|---:|---:|---:|---:|---:|
+| Day 5, 300 DA/zone | 32.5% | 0.00773 | 0.242 | 0.181 | 0.00523 |
+| Day 5, 600 DA/zone | 39.6% | 0.01460 | 0.624 | 0.683 | 0.01959 |
+| Day 5, 900 DA/zone | 41.8% | 0.01331 | 0.592 | 0.934 | 0.02652 |
+| Day 5, 600 DA/zone, one pass | 36.3% | 0.01877 | 0.803 | 0.555 | 0.01651 |
+| Day 5, 600 DA/zone, 48 refreshes/day | 39.6% | 0.01091 | 0.467 | 0.750 | 0.02076 |
+| Day 14, 600 DA/zone | 40.3% | 0.01766 | 0.755 | 0.403 | 0.01185 |
+| Day 14, 600 DA/zone, 48 refreshes/day | 35.1% | 0.00401 | 0.172 | 0.212 | 0.00592 |
+
+The 600 DA reference spent 1,228,800 DA in 2,048 packets. The terminal
+converted 28,733 DA including background chemistry, not necessarily the
+released molecules. Of 256 cues, 71.8 were correct both at marking and
+day 5 vs 40.3 expected for shuffled answers conditional on the two
+predictions. Mean per-seed cost per excess two-time success was 40,166
+released or 939 converted DA. This is a descriptive joint-success
+statistic, not proof that each association survived continuously. In
+particular initial learning alone can raise it even with final accuracy
+near chance. Retain the independent final MI and accuracy controls.
+
+Gross spending was 26.26 billion ATP including 6.44 million bouton ATP,
+2.07 billion GTP and 28.77 billion high-energy equivalents. Removing
+constitutive costs left 265 million active equivalents, including
+230 million for local translation. There were 64.74 expected bouton
+adducts vs 850.64 *proxy* hits on the dendritic side. Bits per bouton
+hit alone were 0.277. The combined denominator is illustrative and
+not a measured conversion between two forms of injury.
+
+Deferring the second pass over the five chase days used exactly the
+same DA episodes as early repetition. The difference in final MI was
++0.0052 bits [-0.0147, +0.0252]. In contrast, adding 48 refreshes/day
+for 14 days raised DA to 2,841,600, raised the hit proxy from 1,832
+to 1,926 and reduced accuracy by 5.2 points [2.3, 8.1]. The fraction
+of sites with at least ten extra AMPA rose from 50.4% to 60.6%. This
+is consistent with interference, not a general argument against practice.
+
+The 14-day accelerated stress arm starts at age index 0.1 and adds
+0.01 per simulated day, including training. It lost 840 of 1,024
+spines on average, reached NADPH reserve 0.63 vs 0.90 and recalled
+24.9% vs 40.3% without the age perturbation. Gross energy **fell**
+from 59.1 to 46.8 billion equivalents while the hit proxy rose from
+1,832 to 9,186. Spending less reflected failed supply, not efficiency.
+These intentionally severe failure scenarios are not estimates of
+normal aging. Neither the onset nor the strength of the feedback
+between damage and ATP is fitted. This is a finite maintenance window,
+not a whole-life model.
+
+### Checks and reproduction
+
+`phase2/renewal.ndjson` holds 480 seed-condition summaries and timelines
+(80 conditions, seeds 523, 1039, 1733, 2999, 3917, 4519). These seeds
+were not used to tune the initial pilot gates. There were 235,848
+training/rehearsal presentations, 109,056 final cue probes and 6,912
+two-zone neighbor replicates, including matched comparisons. Do not
+treat presentations, probes or reused pulse histories as independent
+replicates. Paired intervals use t(5) = 2.571 across six seeds; they
+are exploratory, not adjusted for multiple tests or model uncertainty.
+
+An exploratory source-specific library gave a spurious zero-dose
+signal. The archived runs instead replay identical background streams
+for all four addresses. At zero dose, linked and independent addressing
+give identical model histories; final accuracy was 24.2% and corrected
+MI was 0.0019 [-0.0036, +0.0073]. Doubling the library changed the
+reference estimate to 0.0611 bits (paired interval includes zero).
+Largest relative local energy residual was below 1.07e-11.
+
+From the repository root:
+
+```
+node --test phase2/renewal.test.cjs
+node phase2/renewal.cjs report
+node phase2/renewal.cjs report --csv
+node phase2/renewal.cjs study
+```
+
+`report` verifies the archive, settings, endpoint budgets and matched
+pre-chase histories and returns JSON with paired contrasts. `--csv`
+prints the 80 numeric condition means. `study` regenerates the NDJSON
+stream using local worker threads; use a new filename for redirection.
+The UI exports per-condition settings, trajectories, individual cue
+predictions and final site inventories. The generated-anatomy public
+edition uses a different calcium replay; the research archive is not
+included in that edition.
+
+## Synaptic memory
+
+**Question:** Can biochemical adaptation recover the informational
+advantage of an ideal pre-pulse receptor snapshot and preserve the
+address of a reinforced spine? **Not convincingly in this model.**
+Adaptation reduced tonic kinase activity and improved the early response.
+But when pre-pulse histories traded places, the correct local history
+gave no detectable 24 h benefit. The strongest limitation was whether
+the captured change lasted long enough to observe at all.
+
+Open `index.html#memory`. The [model notes](../sources/pathway.md#synaptic-memory)
+define the equations, interventions, costs and literature. These are
+exploratory simulations of four equally eligible D1 spines, **not**
+patient data, biological effect estimates or drug recommendations.
+
+### What survives to the next day?
+
+Reference conditions: 300 DA from one addressed source, 10.2 nM bath,
+60 aligned D1 copies per spine, astrocytic channels, one common cable
+calcium replay beginning 400 ms before DA. The experiment uses a
+D1-only population, not the earlier mixed D1-D5 benchmark. For each
+outcome the decoder sees the winning spine or a tie, never its target
+label, release site, pre-pulse snapshot or any earlier outcome.
+
+| Synaptic strength, bits | 30 min | 4 h | 24 h | 24 h test accuracy |
+|---|---:|---:|---:|---:|
+| Two-hour scaffold, pooled | 0.0753 | 0.0154 | -0.0003 | 25.1% |
+| Two-hour scaffold, adaptive | 0.1048 | 0.0154 | -0.0003 | 25.1% |
+| Two-hour scaffold, adaptive, 600 DA | 0.2961 | 0.0481 | -0.0003 | 25.1% |
+| 25% long-lived, adaptive | 0.1045 | 0.0506 | 0.0191 | 30.8% |
+| 50% long-lived, adaptive | 0.1050 | 0.0737 | 0.0473 | 36.2% |
+| 100% long-lived, adaptive | 0.1091 | 0.1010 | 0.0829 | 40.9% |
+| No induced translation | 0.0298 | -0.0003 | -0.0004 | 25.1% |
+
+With the original mean scaffold lifetime of two hours, only `exp(-12)`
+of sites captured near time zero would be expected to survive for a
+day. This near-null result is an expected consequence of that lifetime
+and finite background fluctuations. It does not measure forgetting in
+animals. Long-lived slots have an assumed 48 h mean lifetime. With half
+long-lived, shortening their lifetime to 12 h gave 0.0082 bits; extending
+it to 96 h gave 0.0606. **All subsequent comparisons use half long-lived**
+unless explicitly stated, to give the pathway a chance to retain a
+signal. No fit established that this stabilization actually happens.
+
+| Independent readouts, 300 DA adaptive | Bits | Held-out correct |
+|---|---:|---:|
+| Absolute D1 dwell, 100 ms | 0.5325 | 65.9% |
+| D1 minus ideal pre-pulse count, 100 ms | 0.6651 | 70.0% |
+| PKA integral, first 500 ms | 0.2169 | 50.0% |
+| Induction integral | 0.1556 | 46.3% |
+| Anchored AMPA / head / strength at 30 min | 0.1059 / 0.0928 / 0.1050 | 42.2 / 40.4 / 42.5% |
+| Anchored AMPA / head / strength at 4 h | 0.0697 / 0.0714 / 0.0737 | 38.5 / 38.4 / 39.7% |
+| Anchored AMPA / head / strength at 24 h | 0.0443 / 0.0338 / 0.0473 | 34.8 / 33.4 / 36.2% |
+
+The ideal reference is a diagnostic, **not an input to plasticity**.
+The different time windows and compressed readouts do not form a
+lossless chain; their MI ratios are not fractions of all biological
+information preserved. At 24 h the mean strength was 1.068 at the
+addressed spine and 1.044 at the others, relative to initial reference
+current. The observer uses no threshold chosen from these means.
+
+### Memory or just different gain?
+
+The pooled comparator has one cAMP concentration across the two domains
+of each spine, no GRK phosphorylation and no slow PDE4 feedback. It
+retains local signaling and DARPP cycling. The adaptive arm separates
+the domains, restores the receptor cycle and allows slow PDE4 feedback.
+Mean pre-cue PKA fell from 0.0689 to 0.0216; mean target peak PKA also
+fell, from 0.401 to 0.290. Background was suppressed more than the peak.
+That is not by itself evidence of subtraction.
+
+| Paired change, first minus second | 24 h strength bits | 95% seed interval |
+|---|---:|---:|
+| Adaptive minus pooled, 300 DA | +0.00990 | -0.00049 to +0.02028 |
+| Adaptive minus pooled, 600 DA | +0.03605 | +0.02202 to +0.05007 |
+| Adaptive minus pooled, 300 DA at 25 nM | +0.01745 | +0.00874 to +0.02615 |
+| Dynamic minus resting D1 fractions | -0.00032 | -0.00164 to +0.00100 |
+| Dynamic minus resting PDE4 feedback | +0.00000 | -0.00128 to +0.00129 |
+| Dynamic minus resting DARPP sites | +0.00792 | +0.00284 to +0.01301 |
+| Dynamic minus all three fixed at rest | +0.00733 | +0.00457 to +0.01009 |
+| Correct minus shuffled prior histories, 300 DA | -0.00138 | -0.01015 to +0.00739 |
+| Correct minus shuffled prior histories, 600 DA | -0.00370 | -0.01985 to +0.01244 |
+| Correct minus shuffled prior histories, 900 DA | -0.00608 | -0.02291 to +0.01075 |
+
+- The adaptive advantage over pooled at 300 DA was clearer for PKA
+  (+0.04436 bits), 30 min strength (+0.02838) and 4 h (+0.01343) than
+  for 24 h. Halving induction gain changed the 24 h estimate to -0.00678
+  bits; doubling it gave +0.03648. The direction is not universal.
+- Hold regulators at their equilibrated values, not zero. D1 and PDE4
+  dynamics alone made little difference at the reference dose. DARPP
+  dynamics mattered, but can act *after* DA arrives. Turning off DARPP
+  completely, including both opposing phosphorylation sites, gave
+  0.0642 bits; it is not the same intervention as holding them at rest.
+  Slower PP2A and PP2B gave 0.0262 and 0.0519 bits, respectively.
+- In the stricter control, pre-pulse receptor histories are uniformly
+  permuted across spines without changing post-pulse occupancy. Correct
+  local histories gave 0.04727 vs 0.04865 bits at 24 h. They actually
+  reduced early PKA decoding by 0.0400 bits. Shuffling can decorrelate
+  background noise, not just remove a useful reference. With zero bath
+  the two controls matched exactly. There is no positive evidence here
+  that remembering the correct local baseline implements subtraction.
+- Removing GRK or arrestin gave 0.0375 or 0.0371 bits. Allowing partial
+  endosomal coupling gave 0.0481. No AC1, no AC5, low PDE10A and no
+  PDE4 gave 0.0022, 0.0344, 0.0497 and 0.0319 bits. Removing only slow
+  PDE4 feedback gave 0.0498; disabling the entire enzyme is different.
+- Reducing local PKA from 90% to 45% gave 0.0177 bits, increasing neck
+  exchange from 0.5 to 10/s gave 0.0207 and diffuse D1 placement gave
+  0.0104. The zero-local-PKA arm gave 0.0017 bits. In that limit the
+  kinase signal is identical by construction across equally tagged
+  spines. These are tests of spatial mixing, not measured AKAP effects.
+
+### Three different resource objectives
+
+24 h strength; mean of six per-seed ratios. ATP is **millions of ATP
+molecules**, including the specified maintenance window, not total ATP
+equivalents. "Converted" is a proxy for DA consumed in the bouton
+chemistry, not molecules released, synthesized or lost across the
+domain boundary. Hits are one-second expected presynaptic adducts.
+
+| Condition | Bits | Correct | Bits / 1k released | Bits / converted DA | Bits / 1M ATP | Bits / hit |
+|---|---:|---:|---:|---:|---:|---:|
+| Pooled 300 | 0.0374 | 35.6% | 0.1246 | 0.00390 | 0.00186 | 1.31 |
+| Pooled 600 | 0.0939 | 41.3% | 0.1564 | 0.00669 | 0.00467 | 2.97 |
+| Adaptive 150 | 0.0162 | 31.0% | 0.1077 | 0.00201 | 0.00135 | 0.59 |
+| Adaptive 300 | 0.0473 | 36.2% | 0.1576 | 0.00493 | 0.00395 | 1.66 |
+| Adaptive 600 | 0.1299 | 44.2% | 0.2165 | 0.00926 | 0.01085 | 4.11 |
+| Adaptive 900 | 0.2050 | 49.5% | 0.2278 | 0.01014 | 0.01712 | 5.69 |
+| Adaptive 1450 | 0.3086 | 55.5% | 0.2129 | 0.00861 | 0.02578 | 6.56 |
+
+Adaptive 300 did **not** beat pooled 600 for raw 24 h information
+(-0.04659 bits, interval -0.05820 to -0.03498). Their efficiencies
+per 1,000 released were indistinguishable (+0.00113, -0.03050 to
++0.03276). At matched 600 DA, adaptation improved all listed efficiencies
+relative to pooled. In the five-dose adaptive sweep, 900 had the highest
+sampled bits per released and converted DA; 1,450 led on ATP and hits
+but was the largest tested packet. Neither is a continuous optimum.
+The experiment does not establish a universal winner.
+
+At 300 DA the adaptive arm converted 9.579 DA and synthesized 43.073,
+with 0.02843 expected hits. Doubling TH changed synthesis to 86.132
+but, with packet size clamped, **cannot** change the receptor observations.
+The optional local-only budget instead of full return decreased converted
+DA to 6.869 and hits to 0.02651 without changing the information. No
+24-hour presynaptic replenishment or toxicity claim is warranted.
+
+Mean acute costs included 2,708 bouton ATP, 578 cAMP ATP, 1,144
+phosphorylation ATP, 30 D1 trafficking ATP, 31 G-protein GTP and 7
+D1 trafficking GTP. About 30.5 products were made across the four
+spines; 8.36 remained captured at 24 h. Including induced translation,
+loss, AMPA traffic and remodeling, the active ledger totaled 15,521 ATP
+and 18,465 GTP (43,146 high-energy equivalents). With tonic maintenance
+and replacement: 11.97 million ATP, 0.926 million GTP and 13.08 million
+equivalents. Thus 1.095 bits per million active equivalents becomes
+0.00361 per million gross equivalents. Extrapolating a day of basal
+signaling to a single decision dominates this comparison. Neither
+denominator is a whole-neuron energy budget.
+
+### Checks and reproduction
+
+The unlinked, no-pulse, no-glutamate and 3 s late-pulse controls gave
+0.00147, 0.00049, -0.00035 and 0.00084 bits at 24 h. Halving the
+signaling step to 5 ms gave 0.04591 vs 0.04727 bits. Broad instead of
+sharp release gave 0.04744. The maximum terminal ledger residual was
+below 4.88e-11. Simulation precision is not biological validation.
+
+Seven private NDJSON files contain **420 seed-condition summaries**
+(70 named arms, 2,048 decisions for each of six seeds, 860,160
+condition-decisions, including matched replays). The same 300 DA
+adaptive condition recurs as Dynamic and Local past to check reproducibility.
+Do not count these or common trajectories as independent evidence.
+Seeds: 187, 419, 881, 1429, 2203, 3301. The uncertainty intervals use
+paired differences across those six seeds, t(5) = 2.571, and are not
+adjusted for multiple comparisons or model uncertainty.
+
+| `phase2/` file | Rows | Purpose |
+|---|---:|---|
+| `memory-reference.ndjson` | 66 | pooled, adaptive, double DA, TH, scaffold and translation |
+| `memory-mechanisms.ndjson` | 102 | receptor coupling, enzymes, localization and phosphatases |
+| `memory-controls.ndjson` | 66 | nulls, pulse shape, bath, geometry, time step and return |
+| `memory-dose.ndjson` | 36 | pooled and adaptive 150, 900, 1,450 DA |
+| `memory-sensitivity.ndjson` | 60 | induction, lifetime, feedback and DARPP rate |
+| `memory-clamp.ndjson` | 48 | dynamic vs fixed resting states |
+| `memory-history.ndjson` | 42 | permuted pre-pulse histories and matched checks |
+
+From the checkout root, `node phase2/memory.cjs report` validates all
+archives and prints JSON means, paired contrasts and efficiencies.
+`node phase2/memory.cjs report --csv` prints 910 outcome means.
+`node phase2/memory.cjs history 2048` prints one batch to stdout
+(progress to stderr); replace `history` with any table suffix. Use
+new output names, not redirects over existing archives. Node 23.6,
+standard library and local factories only. The first five batches
+predate the `clamp` field (default `none`); all but the history batch
+predate `shufflePast` (default false).
+
+`scores` stores 13 outcomes, each with categorical MI minus the mean
+of 199 shuffled-label MI values, and separate accuracy, log score and
+confusion counts from 1,024 held-out decisions per seed. Negative
+corrected estimates around zero are not negative biological information.
+`budgets` stores three age-specific cost ledgers. The report checks
+that each ATP/GTP ratio uses its own age, including the 24 h endpoint.
+`node --test phase2/memory.test.cjs` checks replay, hidden-label
+isolation, history matching, limiting cases and conservation. The GUI
+exports all completed summary arms, individual decisions for a selected
+arm, and a selected decision's biochemical traces. Research runs use
+the local calcium replay; the public generated-anatomy version is a
+different preparation, not a numerical replication.
+
+## Synapse targeting
+
+**Question:** At a fixed number of released dopamine molecules, can a
+downstream observer tell which of four equally eligible spines was
+addressed? Does moving the receptors, reshaping the extracellular space,
+or accounting for baseline occupancy help more than compressing the pulse?
+
+Open `index.html#targeting`. See the [method and evidence
+notes](../sources/pathway.md#synapse-targeting) for reaction rates, geometry,
+definitions, hypotheses and accounting boundaries. This is a local
+stochastic experiment, not the live circuit or the older radial assay.
+The four targets are balanced and randomized; the correct source is
+given to the **simulator**, not to the observer. The task is to read an
+existing address, not to explain where that address came from.
+
+### Reproduce
+
+From the checkout root, `node phase2/targeting.cjs report` validates
+the seven saved summary archives and prints their means and paired
+contrasts. `report --csv` prints the means as CSV. Recompute a batch
+with `node phase2/targeting.cjs reference 2048` (stdout NDJSON; progress
+on stderr). Use a new output name rather than overwriting a reference.
+Only Node built-ins and local factories are needed. Other batch names:
+
+| Private file | Batch | Rows | Purpose |
+|---|---|---:|---|
+| `targeting-reference.ndjson` | reference | 84 | localization, pooling, silence and random routing |
+| `targeting-dose.ndjson` | dose | 42 | release dose, including a 1,450 DA broad control |
+| `targeting-focus.ndjson` | focus | 36 | intermediate doses and saturation |
+| `targeting-controls.ndjson` | controls | 66 | box size, profiles, diffusion and DAT sensitivities |
+| `targeting-observer.ndjson` | observer | 36 | pre-pulse memory, geometry and nulls |
+| `targeting-memory.ndjson` | memory | 54 | dose with pre-pulse reference |
+| `targeting-precision.ndjson` | precision | 36 | 100 nm offset, five-patch cap and stale references |
+
+Each row is one seed-condition summary, not a raw molecular history.
+`readout` is implicitly `level` in the batches run before adding
+baseline subtraction. Missing labels are filled by `settings()` for
+replay. Regenerate a decision with `TargetAssay.replay(summary, i)`
+(zero-based i). The GUI and CSV decision identifiers start at 1.
+With the same settings, particle id and seed, recording a path consumes
+no additional random draws. The CLI orders results by seed and arm
+regardless of worker scheduling.
+
+Six seeds (187, 419, 881, 1429, 2203, 3301), each with 2,048 decisions
+per arm. There were 354 runs and 724,992 simulated decisions including
+matched replays and negative controls, not 724,992 independent biological
+observations. Four-repeat pooling costs four trials per decision.
+The archives account for 405,504,000 emitted particle trajectories and
+19,122 repeat binding events, **including** shared paths replayed for
+different observers. All rows passed the DA and receptor count ledgers;
+the largest absolute bouton audit residual was 6.28e-11.
+
+The fixed response symbol is the pair of winning spines for Gs-like and
+Gi-like integrated receptor activity (ties are separate). Bits are
+empirical mutual information with the mean of 199 shuffled-label
+estimates subtracted, computed on all decisions. Separately, fit a
+lookup decoder on 1,024 and score the remaining 1,024; `accuracy`,
+`logBits` and the confusion matrix are strictly held out. Average
+per-seed results, not pooled contingency tables. Paired 95% intervals
+here are mean seed difference +/- 2.571 times its standard error across
+six seeds. They describe Monte Carlo uncertainty only, not biological
+uncertainty, simultaneous inference or uncertainty about parameter choices.
+
+### Where the signal goes
+
+Reference: 300 DA, sharp fresh waveform unless noted, 10.2 nM ambient
+DA, 60 mixed sites per spine, 1,600 uniform DAT, D=310 um^2/s.
+On/off are mean *pulse binding events*, counting repeat visits, at
+the target and summed over all three other spines. They are not the
+information observed by the decoder.
+
+| Geometry and receptors | Bits | Test accuracy | On | Off |
+|---|---:|---:|---:|---:|
+| No glia, diffuse | 0.0016 | 24.5% | 0.220 | 0.046 |
+| No glia, facing pore | 0.1203 | 40.3% | 1.517 | 0.054 |
+| Glial channels, diffuse | 0.0438 | 32.5% | 0.975 | 0.289 |
+| Channels, side cluster | 0.0414 | 32.3% | 1.004 | 0.357 |
+| Channels, 100 nm lateral shift | 0.1494 | 43.1% | 1.852 | 0.392 |
+| Channels, five-patch cap | 0.1740 | 43.6% | 1.969 | 0.351 |
+| Channels, facing pore | 0.2351 | 47.1% | 2.351 | 0.346 |
+| Channels, facing pore, broad | 0.2345 | 47.1% | 2.351 | 0.346 |
+| Channels, facing pore, paired attenuation | 0.2120 | 46.2% | 2.351 | 0.346 |
+
+Changing alignment from lateral to facing increased information by
+0.19375 bits [0.17881, 0.20870]. Moving just one voxel sideways from
+the aligned patch cost 0.08570 [0.07485, 0.09654] bits. Clustering
+alone was not sufficient. Glial barriers increased **both** intended
+and unintended binding, so more bits did not mean less spillover. After
+padding the outer box by 0.5 um, aligned versus side gave 0.2458 versus
+0.0458 bits. This does not validate the absolute spatial scale.
+
+By comparison, sharp minus broad was 0.00065 bits [-0.00057, 0.00187]
+at 300 DA and -0.00121 [-0.00434, 0.00192] at 1,450 DA. The waveform
+comparison is centroid-matched; the observer integrates for 100 ms.
+We found no detectable benefit in this setting. A faster observer or
+different diffusion or binding kinetics could give another result.
+
+The aligned 300 DA reference averaged 1.265 D1, 0.772 D2, 0.166 D3,
+0.217 D4 and 0.277 D5 binding events per pulse. The corresponding
+pure-D1 and pure-D2 arrays at fixed site number gave 0.532 and 0.195
+bits. Doubling mixed receptor counts gave 0.448 bits. The optional
+50% attenuation for simultaneously bound D1-D2 pairs changed readout
+without changing a single binding event. These are assumed gains, not
+estimates of the physiological effects of heteromers.
+
+### What the observer remembers
+
+For identical 300 DA pulses in the aligned, channelled geometry:
+
+| Observer | Bits | Held-out log bits | Test accuracy |
+|---|---:|---:|---:|
+| Absolute receptor activity | 0.2351 | 0.1974 | 47.1% |
+| Subtract a 500 ms old sample | 0.2986 | 0.2544 | 49.0% |
+| Subtract a 100 ms old sample | 0.5328 | 0.4984 | 55.9% |
+| Subtract the instant before the pulse | 0.8972 | 0.8563 | 67.6% |
+| Immediate sample, broad pulse | 0.8958 | 0.8562 | 67.6% |
+| Immediate sample, diffuse receptors | 0.2863 | 0.2393 | 46.7% |
+| Independent source, immediate sample | 0.0002 | -0.0454 | 24.8% |
+| No pulse, immediate sample | 0.0008 | -0.0487 | 24.4% |
+
+Remembering the initial state improved the information retained by
+this compressed readout by 0.6621 [0.6320, 0.6922] bits. Even the
+100 ms old sample gained 0.2977 [0.2799, 0.3154] bits. This is
+**side information** supplied to the observer, not new information
+created by the same dopamine molecules. It assumes a memory of local
+receptor state, not access to which molecules came from the pulse.
+Neither the ability to store this state nor its energetic cost has
+been established. For absolute activity, silence and independent
+addressing gave -0.0009 and -0.0020 corrected bits (24.9% and 24.3%).
+Small negative estimates are noise around zero; negative predictive
+scores mean the fitted decoder was worse than uniform on test data.
+
+Removing tonic DA gave 1.6065 bits and 88.6% accuracy. This also
+frees sites, so it cannot isolate noise from mean occupancy. Pooling
+four independent 300 DA responses gave 0.8121 bits and 70.4% accuracy,
+but only 0.677 bits/1,000 DA, down from 0.784. A single 1,200 DA
+pulse with the same total DA gave 1.4557 bits and 87.1% accuracy.
+The repeats are independent reinitializations, not a continuous train.
+
+### DAT is a weak discriminator in this box
+
+| DAT arrangement | Captures | Off binds | Bits |
+|---|---:|---:|---:|
+| Uniform | 0.392 | 0.346 | 0.2351 |
+| Interspine, same total | 0.597 | 0.347 | 0.2349 |
+| Uniform, twice as many | 0.776 | 0.345 | 0.2350 |
+| 50x association, uniform | 17.58 | 0.315 | 0.2278 |
+| 50x association, interspine | 25.29 | 0.297 | 0.2319 |
+| 50x association, twice as many | 33.52 | 0.285 | 0.2218 |
+
+Relative to uniform DAT, moving existing transporters changed the score
+by -0.00022 [-0.00129, 0.00085] bits; doubling by -0.00009
+[-0.00059, 0.00042]. The 50x rows are stress tests, not measured
+kinetics. At reference rates **297.96 of 300 particles left the box**,
+1.64 were still bound and 0.008 free. This assay can assess near-field
+encounters, not distal DAT effects after escape. Halving/doubling D
+changed the reference to 0.699/0.073 bits. Transport assumptions matter.
+
+### Efficiency is conditional on the observer and accounting window
+
+For 300 DA the local gross cost was 2,270 ATP and 0.02651 expected
+protein hits; charging for return of all escaped molecules gave 2,707
+ATP and 0.02843 expected hits. With local costs:
+
+| Observer | Bits/DA | Bits/ATP | Bits/expected hit |
+|---|---:|---:|---:|
+| Level | 0.000784 | 0.000104 | 8.87 |
+| 100 ms old sample | 0.001776 | 0.000235 | 20.10 |
+| Immediate sample | 0.002991 | 0.000395 | 33.85 |
+
+The same histories and costs underlie all three rows. Under full
+return, the immediate-reference estimate drops to 0.000331 bits/ATP
+and 31.57 bits/expected hit. All numbers are conditional on a one-second
+presynaptic ledger, not whole-neuron or lifetime efficiencies.
+
+| DA | Level bits/1,000 DA | Immediate bits/1,000 DA | Level test | Immediate test |
+|---:|---:|---:|---:|---:|
+| 75 | 0.245 | 2.161 | 28.5% | 40.7% |
+| 150 | 0.460 | 2.839 | 35.8% | 51.7% |
+| 225 | - | 3.016 | - | 60.5% |
+| 300 | 0.784 | 2.991 | 47.1% | 67.6% |
+| 600 | 1.160 | 2.474 | 66.3% | 84.1% |
+| 900 | 1.257 | 1.926 | 79.0% | 91.0% |
+| 1,200 | 1.213 | 1.545 | 87.1% | 95.5% |
+| 1,450 | 1.125 | 1.311 | 91.4% | 96.7% |
+| 3,000 | 0.652 | - | 99.1% | - |
+
+The level maximum on the sampled grid was near 900 DA; 750 and
+1,050 gave 1.238 and 1.242 bits/1,000 DA. With an ideal baseline,
+225 and 300 DA were nearly tied. The paired differences between 900
+and 750, and between 225 and 300, were not resolved across seeds.
+These are broad regions on different exploratory grids, not an
+identified optimum. The two-bit ceiling necessarily penalizes high
+doses. Dashes denote untested pairs.
+
+Local cost per pulse barely changed with dose: returning almost
+nothing and charging one action potential plus maintenance favors
+larger doses for bits/ATP and bits/hit. With all escaped DA charged
+back instead, the largest sampled level ratios were near 1,450 DA
+for ATP and 1,350 for hits. No single optimum survives changing
+observer, cost boundary and objective. Another useful comparison
+would give all candidate observers the same finite, noisy biochemical
+memory and explicitly charge its upkeep.
+
 ## Equal-dose pulse timing
 
 **A much higher peak did not give a correspondingly larger or more
@@ -1261,9 +2100,9 @@ measurements, e.g. [Yagishita et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC4
 ## Reproduce locally
 
 Node 23.6, Git Bash, from the simulator root. These commands print data
-to stdout. `results/` contains the frozen outputs. `preflight.cjs` needs
-the previously tested local `.publish/d87b15f99165c2fd` build, not a new
-build; the other pilots do not. No downloads. `gates.cjs` reads the frozen
+to stdout. `results/` contains the frozen outputs. `preflight.cjs` uses
+the hash-checked [historical model](../phase1/README.md#reproduction)
+in the checkout, not a new build. No downloads. `gates.cjs` reads the frozen
 rows and reruns the ATP check; it never launches the matrix.
 
 ```bash

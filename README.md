@@ -6,6 +6,118 @@ dendrite, follow the voltage to the soma, or compare a molecular intervention
 against a matched control. In **SNc -> MSN** a second reconstructed neuron
 drives the dopamine terminal with propagated spikes.
 
+## Research workflow
+
+Open `index.html` locally for the simulator. For a reproducible run use
+Node 23.6 and Git Bash from the repository root. No package install is
+needed. The private checkout contains the experiments and frozen results;
+the public site is a separate, generated-anatomy build.
+
+1. [Model and evidence](sources/evidence.md): distinguish reconstructions,
+   generated anatomy and assumptions. See [pathways](sources/pathway.md)
+   for the molecular equations and cost definitions.
+2. [Phase 1](phase1/README.md): compare terminal chemistry, burst timing,
+   spatial decoding and resource costs using the original model snapshot.
+3. [Phase 2](phase2/README.md): follow the controls from terminal defenses
+   and release to targeting, molecular renewal and changing rewards.
+4. Audit the archived results without rerunning the simulation. The last
+   command uses the separate seed cohort. Append `--csv` for tables.
+
+```bash
+node --permission --allow-fs-read=. phase2/targeting.cjs report
+node --permission --allow-fs-read=. phase2/memory.cjs report
+node --permission --allow-fs-read=. phase2/renewal.cjs report
+node --permission --allow-fs-read=. phase2/selection.cjs report
+node --permission --allow-fs-read=. phase2/selection.cjs report --check
+```
+
+Run `node --test model.test.js pathway.test.js phase2/*.test.cjs` for
+the core and experiment tests. For the separate offline edition follow
+the [public build instructions](#public-website).
+
+## What should a synapse maintain?
+
+Open **VMAT2 lab -> Memory selection**, **Terminal defenses -> Selection**
+or `index.html#selection`. Four groups of cues distinguish practice,
+quiet but still useful memories, changed answers and new learning. Train
+the first three, switch rewards, update the system and probe each cue
+with one input missing. Follow the correct and obsolete responses
+separately. Start with **Build up all five mechanisms**; try **Remove
+one mechanism at a time** for controls, or **Custom policy** to change
+confidence, clearance, sleep replay, mitochondrial positioning or release.
+
+Select a condition and a cue to see the answer history and individual
+spines. Switch the table to post-switch work or information per resource.
+Run CSV exports all completed conditions; timeline, cue, event and site
+exports describe the selected condition. The worker operates offline and
+does not feed any changes back to the circuit.
+
+The [multi-seed study](phase2/README.md#memory-selection) found lower
+active costs without a clear improvement in overall recall. Read the
+[mechanisms and limitations](sources/pathway.md#memory-selection) before
+interpreting any one seed. This is a hypothesis test, not a trained
+biological decision rule.
+
+## Can the pattern outlast its molecules?
+
+Open **VMAT2 lab -> Synaptic renewal**, **Terminal defenses -> Renewal**
+or `index.html#renewal` offline. Run **What maintains a memory?** to
+train two sets of overlapping associations, label resident synaptic
+proteins, then interrupt feedback *after* training. Compare the same
+partial cues at marking and over the next five simulated days. Select
+**Old vs new cues** to see interference, or **AMPA pattern** to compare
+the distribution of receptors with the survival of labelled copies.
+
+Try **Strong & weak neighbors** to test local protein sharing, **Equal
+DA, different spacing** for dose-matched rehearsal, or **14-day stress
+test** to compare repeated stimulation with an unreinforced chase. The
+controls are independent of the live circuit. Select a result, cue and
+input zone to inspect the local ribosomes, mitochondrion, AMPA and
+kinase pools. Export completed conditions, a timeline, probes or sites.
+Neighbor runs export conditions and timelines only.
+
+This is a reduced, simulated time window, not a lifetime estimate.
+See [multi-seed findings and reproduction](phase2/README.md#synaptic-renewal)
+and [mechanisms, evidence and assumptions](sources/pathway.md#synaptic-renewal).
+
+## Which spine remembers?
+
+Open **Terminal defenses -> Memory**, **VMAT2 -> Synaptic memory** or
+`index.html#memory`. Run **Scaffold survival** first. Compare anchored
+AMPA, head diameter and relative strength at 30 minutes, 4 hours and
+24 hours. The default two-hour scaffold is a model assumption. The
+longer-lived branches are hypotheses, not measured lifetimes.
+
+For **Local vs shuffled past**, set the long-lived fraction to 50% to
+match the research comparison. All four spines receive identical
+glutamate. Only the pre-pulse receptor histories are permuted. Compare
+this with **Dynamic vs resting regulators** and **Adaptation vs extra DA**.
+Select a row, age and decision for a confusion matrix, costs, biochemical
+replay and three CSV exports. The offline worker leaves the circuit paused.
+For small effects use multiple seeds, not a single preview.
+
+See [retention results](phase2/README.md#synaptic-memory) and
+[equations, evidence and limits](sources/pathway.md#synaptic-memory).
+
+## Which spine received the dopamine?
+
+Open **Terminal defenses -> Targeting**, **VMAT2 -> Synapse targeting**
+or `index.html#targeting`. The default five arms compare glial channels,
+receptor alignment and waveform at a fixed released dose. All four spines
+are equally eligible. The decoder receives only the two strongest receptor
+pathway locations, never the source, molecule labels or intended spine.
+
+Try **Absolute vs baseline change** to compare observers on identical
+particle histories. Select an arm to inspect the held-out confusion
+matrix and the cost of returning escaped DA. Select a decision and expand
+**Follow one dopamine molecule** to scrub its 3D lattice jumps. Run,
+trial, encounter and path CSVs are separate. The larger sweeps run in a
+local worker; stopping preserves completed arms.
+
+The anatomy is synthetic and the bits describe a 100 ms receptor response,
+not long-term learning. See [experimental results](phase2/README.md#synapse-targeting)
+and [assumptions](sources/pathway.md#synapse-targeting).
+
 ## Equal-dose pulse timing
 
 Open **Terminal defenses -> Timing**, **VMAT2 -> Pulse timing**, or

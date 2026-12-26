@@ -223,7 +223,8 @@ const NoisePanel=(()=>{
   }
   function show(mode) {
     for(const [key,value] of [["defense",false],["noise",true],["profile","profiles"],["storage","storage"],
-      ["lumen","lumens"],["pore","pores"],["wave","waveforms"]]) {
+      ["lumen","lumens"],["pore","pores"],["wave","waveforms"],["target","targeting"],["memory","memory"],
+      ["renewal","renewal"],["selection","selection"]]) {
       $(`${key}Tab`).setAttribute("aria-pressed",mode===value);
       $(`${key}Lab`).hidden=mode!==value;
     }
@@ -241,6 +242,10 @@ const NoisePanel=(()=>{
     $("lumenTab").onclick=()=>show("lumens");
     $("poreTab").onclick=()=>show("pores");
     $("waveTab").onclick=()=>show("waveforms");
+    $("targetTab").onclick=()=>show("targeting");
+    $("memoryTab").onclick=()=>show("memory");
+    $("renewalTab").onclick=()=>show("renewal");
+    $("selectionTab").onclick=()=>show("selection");
     $("runNoise").onclick=run;
     $("noiseFields").oninput=plan;
     $("noiseHolo").onchange=$("noiseTrial").onchange=inspect;

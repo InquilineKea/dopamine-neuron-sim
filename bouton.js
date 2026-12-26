@@ -67,6 +67,11 @@ function release(a) {
     const worn=(1-s.old)*s.wear/s.count;
     s.worn+=worn; s.old+=worn;
   } else q=packet*Math.min(1,a.ves/capacity);
+  return debit(a,q);
+}
+// An imposed packet still has to come out of a funded vesicular pool.
+function debit(a,q) {
+  if(!(Number.isFinite(q) && q>=0 && q<=a.ves*units+1e-7)) throw RangeError("Unfunded dopamine packet");
   add(a,"ves",-q/units);
   add(a,"sent",q);
   return q;
@@ -193,7 +198,7 @@ function audit(a) {
     ...(a.net?defense.audit(a):{})
   };
 }
-return {volume,units,cmol,packet,capacity,regimes,config,create,carbon,release,returnDAT,redox,step,audit};
+return {volume,units,cmol,packet,capacity,regimes,config,create,carbon,release,debit,returnDAT,redox,step,audit};
 }
 const Bouton=typeof module==="undefined"?makeBouton(PathwayData.rates,RedoxKinetics,TerminalDefense):
   makeBouton(require("./sources/pathway-data.js").rates,require("./redox-kinetics.js"),require("./terminal-defense.js"));

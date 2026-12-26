@@ -183,7 +183,7 @@ function makeCellSystems() {
     c.nuclear += (0.6 * c.nodes[0].ca + 0.4 * ca / area - c.nuclear) / 240;
   }
 
-  return { initialize, advance, genes };
+  return { initialize, advance, respiration, genes };
 }
 const CellSystems = makeCellSystems();
 if (typeof module !== "undefined") module.exports = CellSystems;

@@ -15,7 +15,9 @@ const scripts = [
   "release-field", "oxidative-domains", "redox-kinetics", "dopamine-pathway", "pulse-trace", "pulse-panel",
   "terminal-defense", "bouton", "striatal-field", "burst-protocol", "spine-assay", "defense-assay",
   "molecular-noise", "terminal-population", "population-panel", "noise-panel", "vesicle-assay", "storage-panel",
-  "vesicle-lumen", "lumen-panel", "pore-mobilization", "pore-panel", "waveform-assay", "waveform-panel", "defense-panel",
+  "vesicle-lumen", "lumen-panel", "pore-mobilization", "pore-panel", "waveform-assay", "waveform-panel",
+  "target-field", "target-assay", "target-panel", "memory-pathways", "memory-assay", "memory-panel",
+  "renewal-branch", "renewal-assay", "renewal-panel", "selection-assay", "selection-panel", "defense-panel",
   "cell-map", "reconstruction", "neuron", "terminal", "sources/backbones", "sources/feedback-structures",
   "molecules", "feedback", "tissue", "instruments", "trials", "molecular-batch", "spine-gpu",
   "compute-workers", "acceleration", "performance-panel", "trial-panel", "circuit-panel", "app"
@@ -152,6 +154,26 @@ individual flickers, calcium-dependent dilation and competing buffers.
 [Pulse timing](https://inquilinekea.github.io/${project}/#waveforms)
 compares sharp and broad release at the same dopamine dose. Follow
 diffusion, saturable uptake, D1-D5 occupancy and tagged-spine AMPA retention.
+
+[Synapse targeting](https://inquilinekea.github.io/${project}/#targeting)
+tracks individual dopamine molecules in a synthetic 3D neighborhood.
+Test receptor alignment, uptake placement and background noise, then see
+how often a decoder identifies the intended spine on held-out trials.
+
+[Synaptic memory](https://inquilinekea.github.io/${project}/#memory)
+compares D1 adaptation with extra release. Inspect biochemical traces,
+ATP and GTP costs and the target information retained at 30 min, 4 h
+and 24 h. Long-lived stabilization is an optional hypothesis.
+
+[Renewal](https://inquilinekea.github.io/${project}/#renewal)
+tests whether partially cued associations survive molecular replacement.
+Compare local translation, resource competition, mitochondrial supply,
+interference and oxidative stress over simulated days.
+
+[Selection](https://inquilinekea.github.io/${project}/#selection)
+changes which responses are useful after learning. Compare selective
+renewal, clearance, sleep replay, mitochondrial tethering and adaptive
+dopamine against quiet memories and new associations.
 
 This public edition uses procedurally generated neurons and spine positions, not
 specimen reconstructions. The SNc inward pacemaker drive defaults to 0.6x for

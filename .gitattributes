@@ -2,6 +2,10 @@
 *.jpg binary
 *.csv text eol=crlf
 Feb27n-paired.csv linguist-generated=true
+phase1/**/*.csv linguist-generated=true
+phase1/spatial-p187s/geometry.json linguist-generated=true
+phase1/model/** linguist-generated=true
+phase2/**/*.ndjson linguist-generated=true
 sources/traces.js linguist-generated=true
 sources/nigra-trace.js linguist-generated=true
 sources/backbones.js linguist-generated=true

@@ -9,6 +9,289 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const dir = path.resolve(process.env.TEMP, process.env.STRIATUM_QA_PROFILE || "striatum-traces-qa");
 const app = pathToFileURL(path.resolve(__dirname, process.env.STRIATUM_QA_BUILD || ".", "index.html")).href;
 
+async function selectionCheck(run,size,shot) {
+  const checks=await run(`(async()=>{
+    if(!$("defensePanel").open) $("openSelection").click();
+    if($("selectionLab").hidden) $("selectionTab").click();
+    const before=JSON.stringify([sim.time,sim.p,sim.c.sites[0]]);
+    $("selectionMode").value="ablation";
+    $("sel-patterns").value="32";
+    $("sel-columns").value="128";
+    $("sel-days").value="1";
+    $("selectionFields").oninput();
+    $("runSelection").click();
+    const locked=$("selectionFields").disabled && $("renewalTab").disabled;
+    const end=performance.now()+90000;
+    while(!$("selectionProgress").hidden && performance.now()<end) await new Promise(ok=>setTimeout(ok,60));
+    if($("selectionRows").rows.length!==11) throw Error($("selectionStatus").textContent);
+    $("selectionRows").rows[1].click();
+    const original=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
+    let blob;
+    try {
+      URL.createObjectURL=b=>{blob=b;return "blob:qa";};
+      HTMLAnchorElement.prototype.click=()=>{};
+      async function csv(id) {
+        blob=null; $(id).click();
+        const [head,...rows]=(await blob.text()).split("\\r\\n").map(row=>row.split(","));
+        if(rows.some(row=>row.length!==head.length || /NaN|Infinity|undefined/.test(row.join()))) throw Error("Invalid "+id);
+        return rows.map(row=>Object.fromEntries(head.map((k,i)=>[k,row[i]])));
+      }
+      const summary=await csv("saveSelection"),history=await csv("selectionHistoryCSV");
+      const events=await csv("selectionEventsCSV"),cues=await csv("selectionProbesCSV"),sites=await csv("selectionSitesCSV");
+      $("selectionTrace").value="sites"; $("selectionTrace").onchange();
+      const chart=all("#selectionChart polyline").length===3;
+      $("selectionTrace").value="change"; $("selectionTrace").onchange();
+      $("selectionColumns").value="efficiency"; $("selectionColumns").onchange();
+      const ratios=$("selectionHead").innerText.includes("converted");
+      $("selectionColumns").value="performance"; $("selectionColumns").onchange();
+      $("selectionGroup").value="quiet"; $("selectionGroup").onchange();
+      $("selectionCue").selectedIndex=3; $("selectionCue").onchange();
+      const cue=cues[+$("selectionCue").value-1];
+      return {locked,chart,ratios,summary:summary.length===11 && summary[1].arm==="All five" &&
+        summary[1].DA===summary[8].DA && summary[9].DA===summary[10].DA,
+        history:history.length===5 && history.at(-1).accuracy===summary[1].accuracy,
+        events:events.filter(e=>e.kind==="wake").length===96 && events.reduce((sum,e)=>sum+(+e.DA),0)===+summary[1].DA,
+        cue:cue.group==="quiet" && cues.length===32 && all("#selectionGrid b").length===16,
+        sites:sites.length===512 && sites[4*(+cue.inputs.split("/")[0]-1)].ampa===all("#selectionGrid b")[0].textContent,
+        live:before===JSON.stringify([sim.time,sim.p,sim.c.sites[0]])};
+    } finally { URL.createObjectURL=original; HTMLAnchorElement.prototype.click=click; }
+  })()`);
+  for(const [name,result] of Object.entries(checks)) assert.equal(result,true,`Selection: ${name}`);
+  for(const width of [1440,840,375]) {
+    await size(width,880);
+    await wait(150);
+    const issues=await run(`[...all("#defensePanel .modal-head,#defensePanel .group,#selectionLab,#selectionFields,#selectionView,#selectionResults,#selectionCosts,#selectionStats,#selectionGrid")]
+      .filter(e=>e.clientWidth && e.scrollWidth>e.clientWidth+2).map(e=>e.id||e.className)`);
+    assert.deepEqual(issues,[],`Selection at ${width}px: ${issues.join(",")}`);
+    await run(`$("selectionView").scrollIntoView({block:"start"})`);
+    await shot(`selection-${width}`);
+  }
+  await size(1440,920);
+  assert.equal(await run(`(()=>{
+    $("resetSelection").click();
+    const reset=$("selectionResults").hidden && $("selectionMode").value==="combined" && $("sel-patterns").value==="256";
+    $("runSelection").click(); $("runSelection").click(); $("renewalTab").click();
+    return reset && $("selectionProgress").hidden && !$("selectionFields").disabled && !$("renewalLab").hidden;
+  })()`),true);
+  console.log("Selection: matched release budgets, feedback controls, five CSVs, live state, reset, cancellation and responsive layouts passed");
+}
+
+async function renewalCheck(run,size,shot) {
+  const checks=await run(`(async()=>{
+    if(!$("defensePanel").open) $("openRenewal").click();
+    if($("renewalLab").hidden) $("renewalTab").click();
+    $("renewalDesign").value="background";
+    $("renew-patterns").value="128";
+    $("renew-bank").value="32";
+    $("renew-days").value="3";
+    $("renew-seed").value="523";
+    $("renewalFields").oninput();
+    $("runRenewal").click();
+    const locked=$("renewalFields").disabled && $("memoryTab").disabled;
+    const end=performance.now()+90000;
+    while(!$("renewalProgress").hidden && performance.now()<end) await new Promise(ok=>setTimeout(ok,60));
+    if($("renewalRows").rows.length!==3) throw Error($("renewalStatus").textContent);
+    $("renewalRows").rows[1].click();
+    const original=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
+    let blob;
+    try {
+      URL.createObjectURL=b=>{blob=b;return "blob:qa";};
+      HTMLAnchorElement.prototype.click=()=>{};
+      async function csv(id) {
+        blob=null; $(id).click();
+        const [head,...rows]=(await blob.text()).split("\\r\\n").map(row=>row.split(","));
+        if(rows.some(row=>row.length!==head.length || /NaN|Infinity|undefined/.test(row.join()))) throw Error("Invalid "+id);
+        return rows.map(row=>Object.fromEntries(head.map((k,i)=>[k,row[i]])));
+      }
+      const summary=await csv("saveRenewal"),time=await csv("saveRenewalTime");
+      const probes=await csv("saveRenewalProbes"),sites=await csv("saveRenewalSites");
+      $("renewalCue").value=70; $("renewalCue").oninput();
+      $("renewalZone").selectedIndex=3; $("renewalZone").onchange();
+      const zone=$("renewalZone").value,selected=sites.filter(s=>s.zone===zone);
+      $("renewalMetric").value="cohorts"; $("renewalMetric").onchange();
+      const cohorts=all("#renewalChart polyline").length===2;
+      $("renewalMetric").value="chase"; $("renewalMetric").onchange();
+      return {locked,cohorts,chart:all("#renewalChart polyline").length===3,
+        summary:summary.length===3 && summary[1].arm==="Reference" && +summary[1].DA===128*2*4*600,
+        timing:time.at(-1).stage==="Day 3" && +time.at(-1).bits===+summary[1].bits,
+        cue:probes.length===128 && zone===probes[69].inputs.split("/")[3] && all("#renewalLanes b").length===4,
+        sites:sites.length===1024 && selected.length===4 && selected.every((s,i)=>+$("renewalSites").rows[i].cells[2].textContent===+s.ampa)};
+    } finally { URL.createObjectURL=original; HTMLAnchorElement.prototype.click=click; }
+  })()`);
+  for(const [name,result] of Object.entries(checks)) assert.equal(result,true,`Renewal: ${name}`);
+  for(const width of [1440,375]) {
+    await size(width,880);
+    await wait(150);
+    const issues=await run(`[...all("#defensePanel .modal-head,#defensePanel .group,#renewalLab,#renewalFields,#renewalView,#renewalResults,#renewalBudget,#renewalStats,#renewalInspector")]
+      .filter(e=>e.clientWidth && e.scrollWidth>e.clientWidth+2).map(e=>e.id||e.className)`);
+    assert.deepEqual(issues,[],`Renewal at ${width}px`);
+    await run(`$("renewalView").scrollIntoView({block:"start"})`);
+    await shot(`renewal-${width}`);
+  }
+  await size(1440,920);
+  assert.equal(await run(`(async()=>{
+    $("renewalDesign").value="capture"; $("renewalFields").oninput(); $("runRenewal").click();
+    const end=performance.now()+90000;
+    while(!$("renewalProgress").hidden && performance.now()<end) await new Promise(ok=>setTimeout(ok,80));
+    if($("renewalRows").rows.length!==6 || !$("renewalInspector").hidden) throw Error($("renewalStatus").textContent);
+    $("renewalRows").rows[1].click();
+    const donor=$("renewalMetric").value==="neighbor" && all("#renewalChart polyline").length===2;
+    $("resetRenewal").click(); $("runRenewal").click(); $("runRenewal").click();
+    $("memoryTab").click();
+    const released=$("renewalProgress").hidden && !$("renewalFields").disabled && !$("memoryLab").hidden;
+    $("renewalTab").click();
+    return donor && released && !$("renewalLab").hidden;
+  })()`),true);
+  console.log("Renewal: chase, matched arms, neighbor capture, partial cues, site inventory, four CSVs, cancellation and layouts passed");
+}
+
+async function memoryCheck(run,size,shot) {
+  const checks=await run(`(async()=>{
+    if(!$("defensePanel").open) $("openMemory").click();
+    if($("memoryLab").hidden) $("memoryTab").click();
+    const before=JSON.stringify(sim);
+    $("memoryDesign").value="history";
+    $("mem-stabilize").value=".5";
+    $("mem-trials").value="128";
+    $("memoryFields").oninput();
+    $("runMemory").click();
+    const locked=$("targetTab").disabled && $("memoryFields").disabled;
+    const until=performance.now()+90000;
+    while(!$("memoryProgress").hidden && performance.now()<until) await new Promise(ok=>setTimeout(ok,80));
+    if($("memoryRows").rows.length!==2) throw Error($("memoryStatus").textContent);
+    const previous=$("memoryBudget").textContent;
+    all("#memoryTimes button")[1].click();
+    const budgetChanged=previous!==$("memoryBudget").textContent;
+    $("memoryReadout").value="head"; $("memoryReadout").onchange();
+    $("memoryRows").rows[1].click();
+    $("memoryTrial").value=70; $("memoryTrial").oninput();
+    $("memoryChannel").value="fast"; $("memoryChannel").onchange();
+    const original=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
+    let blob;
+    try {
+      URL.createObjectURL=b=>{blob=b;return "blob:qa";};
+      HTMLAnchorElement.prototype.click=()=>{};
+      async function csv(id) {
+        blob=null; $(id).click();
+        const text=await blob.text(),[head,...lines]=text.split("\\r\\n").map(line=>line.split(","));
+        if(/NaN|Infinity|undefined/.test(text) || lines.some(row=>row.length!==head.length))
+          throw Error("Malformed "+id);
+        return lines.map(row=>Object.fromEntries(head.map((key,j)=>[key,row[j]])));
+      }
+      const report=await csv("saveMemory"),rows=await csv("saveMemoryTrials"),trace=await csv("saveMemoryTrace");
+      const final=report.filter(r=>r.metric==="strength24h");
+      const snapshot=$("memorySpines").rows[0],head=+snapshot.cells[2].textContent;
+      $("memoryReadout").value="strength"; $("memoryReadout").onchange();
+      all("#memoryTimes button")[2].click();
+      return {locked,budgetChanged,paused:!running && before===JSON.stringify(sim),
+        matrix:[...all("#memoryMatrix b")].reduce((n,b)=>n+Number(b.textContent),0)===64,
+        plot:all("#memoryTrace polyline").length===4 && all("#memoryTimeline rect").length>=9,
+        replay:Math.abs(head-rows[69].head4h_S1)<.0001 && trace.length===2400 &&
+          trace.every(t=>+t.decision===70 && t.arm==="Shuffled past"),
+        train:rows.length===128 && rows.filter(r=>r.strength24h_guess!=="").length===64,
+        cost:report.length===26 && final.length===2 && final.every(r=>
+          +r.seconds===86400 && Math.abs(r.perATP*r.atp-r.bits)<1e-10 && +r.stabilize===.5),
+        paired:final[0].preATP===final[1].preATP && final[0].hits===final[1].hits};
+    } finally { URL.createObjectURL=original; HTMLAnchorElement.prototype.click=click; }
+  })()`);
+  assert(Object.values(checks).every(Boolean),JSON.stringify(checks));
+  for(const width of [320,375,555,760,821,841,975,1161,1440]) {
+    await size(width,880);
+    const issues=await run(`[...all("#defensePanel .modal-head,#defensePanel .group,#memoryLab,#memoryFields,#memoryView,#memoryScope,#memoryStats,#memoryCompare,#memoryMatrix,#memoryTrace")]
+      .filter(e=>e.clientWidth && e.scrollWidth>e.clientWidth+2).map(e=>[e.id||e.className,e.scrollWidth-e.clientWidth])`);
+    assert.deepEqual(issues,[],`Memory at ${width}px: ${JSON.stringify(issues)}`);
+    if(width===375 || width===1440) {
+      await run(`$("memoryView").scrollIntoView({block:"start"})`);
+      await shot(`memory-${width}`);
+    }
+  }
+  assert(await run(`(async()=>{
+    $("resetMemory").click();
+    $("mem-trials").value="128"; $("memoryFields").oninput(); $("runMemory").click();
+    const end=performance.now()+30000;
+    while(!$("memoryPick").length && performance.now()<end) await new Promise(ok=>setTimeout(ok,20));
+    if(!$("memoryProgress").hidden) $("runMemory").click();
+    $("targetTab").click();
+    const unlocked=!$("targetLab").hidden && $("memoryLab").hidden && !$("saveMemory").disabled;
+    $("memoryTab").click();
+    return unlocked && !$("memoryLab").hidden && !$("memoryFields").disabled && $("memoryProgress").hidden;
+  })()`));
+  console.log("Memory: paired histories, budgets, held-out trials, three CSVs, replay, cancellation and layouts passed");
+}
+
+async function targetingCheck(run,size,shot) {
+  const data=await run(`(async()=>{
+    if(!$("defensePanel").open) $("openTarget").click();
+    if($("targetLab").hidden) $("targetTab").click();
+    const before=JSON.stringify(sim);
+    const set=(k,v)=>{$(k).value=v; $("targetFields").oninput();};
+    set("targetDesign","placement");
+    if($("targetPick").length!==3 || !$("target-dat").disabled) throw Error("Placement settings");
+    set("targetDesign","observer");
+    set("target-trials",512);
+    $("runTarget").click();
+    const locked=$("targetFields").disabled && $("waveTab").disabled;
+    const until=performance.now()+120000;
+    while(!$("targetProgress").hidden && performance.now()<until) await new Promise(ok=>setTimeout(ok,100));
+    if($("targetRows").rows.length!==4) throw Error($("targetStatus").textContent);
+    $("targetRows").rows[1].click();
+    const original=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
+    let blob;
+    try {
+      URL.createObjectURL=b=>{blob=b;return "blob:qa";};
+      HTMLAnchorElement.prototype.click=()=>{};
+      async function csv(id) {
+        $(id).click();
+        const [head,...lines]=(await blob.text()).split("\\r\\n").map(line=>line.split(","));
+        if(lines.some(line=>line.length!==head.length)) throw Error("Ragged targeting CSV");
+        return lines.map(line=>Object.fromEntries(head.map((k,i)=>[k,line[i]])));
+      }
+      const [a,b]=await csv("saveTarget");
+      const rows=await csv("saveTargetRows"),events=await csv("saveTargetEvents");
+      const row=rows[+$("targetIndex").value-1];
+      $("targetWalk").open=true;
+      $("targetParticle").onchange();
+      const path=await csv("saveTargetPath");
+      $("targetJump").value=0; $("targetJump").oninput();
+      const walk=path[0].action==="release" && $("targetPosition").textContent.includes("release") &&
+        path.every((p,i)=>p.molecule===events[0].molecule && (!i || +p.ms>=+path[i-1].ms));
+      $("targetWalk").open=false;
+      const first=$("targetRatios").textContent;
+      $("targetCost").value="recovered"; $("targetCost").onchange();
+      $("targetDepth").value=4; $("targetDepth").oninput();
+      const slice=$("targetMap").innerHTML;
+      $("targetDepth").value=7; $("targetDepth").oninput();
+      return {locked,walk,unchanged:before===JSON.stringify(sim)&&!running,
+        pair:a.readout==="level" && b.readout==="change" && a.atp===b.atp && a.hits===b.hits && a.bits!==b.bits,
+        matrix:all("#targetMatrix b").length===16 && rows.filter(r=>r.guess!=="").length===256,
+        rows:rows.length===512 && rows.every(r=>+r.bound + +r.free + +r.captured + +r.escaped===+r.released),
+        events:events.every(e=>e.decision===row.decision) &&
+          events.filter(e=>e.action==="bind").length===+row.targetBinds + +row.offBinds,
+        controls:slice!==$("targetMap").innerHTML && first!==$("targetRatios").textContent};
+    } finally { URL.createObjectURL=original; HTMLAnchorElement.prototype.click=click; }
+  })()`);
+  assert(Object.values(data).every(Boolean),JSON.stringify(data));
+  for(const width of [320,375,555,760,761,841,975,1161,1440]) {
+    await size(width,880);
+    const issues=await run(`[...all("#defensePanel .modal-head,#defensePanel .group,#targetLab,#targetFields,#targetView,#targetScope,#targetStats,#targetAnalysis,#targetMatrix")]
+      .filter(e=>e.clientWidth && e.scrollWidth>e.clientWidth+2).map(e=>[e.id||e.className,e.scrollWidth-e.clientWidth])`);
+    assert.deepEqual(issues,[],`Targeting at ${width}px: ${JSON.stringify(issues)}`);
+    if(width===375 || width===1440) {
+      await run(`$("targetView").scrollIntoView({block:"start"})`);
+      await shot(`targeting-${width}`);
+    }
+  }
+  assert(await run(`(async()=>{
+    $("resetTarget").click(); $("target-trials").value="128"; $("targetFields").oninput();
+    $("runTarget").click();
+    const stopAt=performance.now()+30000;
+    while(!$("targetRows").rows.length && performance.now()<stopAt) await new Promise(ok=>setTimeout(ok,30));
+    if(!$("targetProgress").hidden) $("runTarget").click();
+    return !$("saveTarget").disabled && $("targetProgress").hidden && !$("waveTab").disabled && !$("targetFields").disabled;
+  })()`));
+  console.log("Targeting: held-out decoder, particle replay, four CSVs, geometry, budgets, cancellation and layouts passed");
+}
+
 async function waveformCheck(run,size,shot) {
   const result=await run(`(async()=>{
     if(!$("defensePanel").open) $("openWave").click();
@@ -559,9 +842,13 @@ async function check() {
     await send("Log.enable");
     await size(1440, 920);
     errors.length = 0; // Ignore errors from the page that predates this test run.
-    if(["--defenses","--noise","--profiles","--storage","--lumens","--pores","--waveforms"].some(flag=>process.argv.includes(flag))) {
+    if(["--defenses","--noise","--profiles","--storage","--lumens","--pores","--waveforms","--targeting","--memory","--renewal","--selection"].some(flag=>process.argv.includes(flag))) {
       await send("Page.reload",{ignoreCache:true});
       await wait(1500);
+      if(process.argv.includes("--selection")) await selectionCheck(run,size,shot);
+      if(process.argv.includes("--renewal")) await renewalCheck(run,size,shot);
+      if(process.argv.includes("--memory")) await memoryCheck(run,size,shot);
+      if(process.argv.includes("--targeting")) await targetingCheck(run,size,shot);
       if(process.argv.includes("--waveforms")) await waveformCheck(run,size,shot);
       if(process.argv.includes("--pores")) await poreCheck(run,size,shot);
       if(process.argv.includes("--lumens")) await lumenCheck(run,size,shot);

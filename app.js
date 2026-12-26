@@ -1187,7 +1187,7 @@ for (const event of ["input", "change", "click", "pointerdown", "keydown"]) {
   }, true);
 }
 window.addEventListener("resize", () => { Acceleration.flush(); render(); });
-const startCircuit = ["#circuit", "#pulse", "#defense", "#noise", "#profiles", "#containment", "#lumens", "#pores", "#waveforms"].includes(location.hash) || (!location.hash && Anatomy.synthetic);
+const startCircuit = ["#circuit", "#pulse", "#defense", "#noise", "#profiles", "#containment", "#lumens", "#pores", "#waveforms", "#targeting", "#memory", "#renewal", "#selection"].includes(location.hash) || (!location.hash && Anatomy.synthetic);
 load("D1", "balanced", ["#l3", "#trials"].includes(location.hash) ? "l3" : location.hash === "#reference" ? "" :
   startCircuit ? "circuit" : "msn");
 tab(location.hash === "#vmat2" ? "vesicles" : startCircuit ? "circuit" : "inputs");
@@ -1199,6 +1199,10 @@ if (location.hash === "#containment") DefensePanel.open("storage");
 if (location.hash === "#lumens") DefensePanel.open("lumens");
 if (location.hash === "#pores") DefensePanel.open("pores");
 if (location.hash === "#waveforms") DefensePanel.open("waveforms");
+if (location.hash === "#targeting") DefensePanel.open("targeting");
+if (location.hash === "#memory") DefensePanel.open("memory");
+if (location.hash === "#renewal") DefensePanel.open("renewal");
+if (location.hash === "#selection") DefensePanel.open("selection");
 if (location.hash === "#trials") {
   chooseProbe(76);
   TrialPanel.open(true);

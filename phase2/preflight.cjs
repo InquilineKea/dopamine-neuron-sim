@@ -1,22 +1,11 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const crypto = require("node:crypto");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
+const {M,T,F,D} = require("../phase1/assay.cjs");
 const {fixedProbe, recovery} = require("../pulse-trace.js");
 const spines = require("../spine-dynamics.js");
 
 // Replay the *public* Phase 1 cell rather than substituting private anatomy.
-const root = path.resolve(__dirname, "../.publish/d87b15f99165c2fd/snc-msn-dopamine-simulator");
-const files = ["public-cells","channels","nigra","spine-dynamics","anatomy","homeostasis",
-  "systems","cable","model","sources/pathway-data","release-field","dopamine-pathway","pulse-trace"];
-const src = files.map(n => fs.readFileSync(path.join(root,n+".js"),"utf8")).join("\n;\n");
-assert.equal(crypto.createHash("sha256").update(src).digest("hex"),
-  "d85a5748cf2e0a76e47c197d7a6209c9de52a57aeca9733e3ec73b15ef5a9146");
-const [M,T,F,D] = vm.runInThisContext(`(function(module){${src}
-return [Striatum,PulseTrace,ReleaseField,DopaminePathway]})()`);
 const source=M.create(M.defaults("D1","circuit")), index=636;
 for(let i=0;i<200;i++) M.tick(source);
 const initial=T.start(source,index,{dataset:"native",parameters:{vmat:2,aldh:2,nqo1:2},

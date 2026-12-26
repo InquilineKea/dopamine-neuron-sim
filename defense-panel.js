@@ -32,7 +32,7 @@ const DefensePanel=(()=>{
           ActiveChannels=makeActiveChannels(); Nigra=makeNigra(); SpineDynamics=makeSpineDynamics();
           Anatomy=makeAnatomy(); Homeostasis=makeHomeostasis(); CellSystems=makeCellSystems();
           SpinyCable=makeSpinyCable();
-          const model=makeStriatum(),chem=makeRedoxKinetics(makeOxidativeDomains());
+          const model=makeStriatum(),domains=makeOxidativeDomains(),chem=makeRedoxKinetics(domains);
           const field=makeReleaseField(),pathway=makeDopaminePathway(data.path,field,chem);
           const pulse=makePulseTrace(model,pathway,SpineDynamics,data.path,field);
           const defense=makeTerminalDefense(),bouton=makeBouton(data.path.rates,chem,defense);
@@ -51,10 +51,42 @@ const DefensePanel=(()=>{
             const pair=waves.run(options,input,shapes,progress=>self.postMessage({progress:.55+.45*progress}),true);
             return self.postMessage({pair});
           }
-          ctx={assay,context:assay.setup(data.lumen || data.pore?10:20),
+          if(data.target || data.memory || data.renewal) {
+            const waves=makeWaveformAssay(bouton,tissue,protocol,pore,spines);
+            const {stream}=makeMolecularNoise(bouton,defense,domains,chem,protocol,assay.events);
+            const particles=makeTargetField(bouton,waves,stream);
+            ctx={target:makeTargetAssay(bouton,particles,stream)};
+            if(data.memory || data.renewal) {
+              const paths=makeMemoryPathways(particles,SpineDynamics,stream);
+              ctx.memory=makeMemoryAssay(ctx.target,particles,paths,spines,stream);
+              const {traces,synthetic,p}=spines.replay();
+              ctx.input={traces,synthetic};
+              if(data.renewal) {
+                const branch=makeRenewalBranch(CellSystems,stream);
+                ctx.renewal=makeRenewalAssay(branch,ctx.memory,paths,ctx.target,stream);
+                if(data.selection) ctx.selection=makeSelectionAssay(branch,ctx.renewal,stream);
+                ctx.libraries=new Map();
+                ctx.p=p;
+              } else self.postMessage({input:ctx.input});
+            }
+          } else ctx={assay,context:assay.setup(data.lumen || data.pore?10:20),
             storage:makeVesicleAssay(bouton,protocol,tissue,assay),lumen,pore};
         }
         const report=progress=>self.postMessage({progress});
+        if(data.selection) {
+          const result=ctx.selection.run(data.job,{...ctx.input,p:ctx.p},ctx.libraries,report,true);
+          return self.postMessage({...result,synthetic:ctx.input.synthetic});
+        }
+        if(data.renewal) {
+          const {job}=data,key=`${job.seed}/${job.bank}/${job.dose}`;
+          if(!ctx.libraries.has(key))
+            ctx.libraries.set(key,ctx.renewal.library(job,ctx.input,v=>report(.22*v)));
+          const result=ctx.renewal.run(job,ctx.p,ctx.libraries.get(key),v=>report(.22+.78*v),true);
+          self.postMessage({...result,synthetic:ctx.input.synthetic});
+          return;
+        }
+        if(data.memory) return self.postMessage(ctx.memory.run(data.job,ctx.input,report,true));
+        if(data.target) return self.postMessage(ctx.target.run(data.job,report,true));
         if(data.pore) return self.postMessage(ctx.pore.run(data.job,ctx.context,report,true));
         if(data.lumen) return self.postMessage(ctx.lumen.run(data.job,ctx.context,report));
         const row=data.settingDA?ctx.storage.run(data.job,data.settingDA,ctx.context,report):
@@ -67,7 +99,9 @@ const DefensePanel=(()=>{
     const factories=[makeActiveChannels,makeNigra,makeSpineDynamics,makeAnatomy,makeHomeostasis,makeCellSystems,
       makeSpinyCable,makeStriatum,makeRedoxKinetics,makeOxidativeDomains,makeReleaseField,makeDopaminePathway,
       makePulseTrace,makeTerminalDefense,makeBouton,makeStriatalField,makeDefenseAssay,makeBurstProtocol,makeSpineAssay,
-      makeVesicleAssay,makeVesicleLumen,makePoreMobilization,makeWaveformAssay];
+      makeVesicleAssay,makeVesicleLumen,makePoreMobilization,makeWaveformAssay,makeMolecularNoise,
+      makeTargetField,makeTargetAssay,makeMemoryPathways,makeMemoryAssay,makeRenewalBranch,makeRenewalAssay,
+      makeSelectionAssay];
     const url=URL.createObjectURL(new Blob([`"use strict";
       let CellTraces,NigraTrace,ActiveChannels,Nigra,SpineDynamics,Anatomy,Homeostasis,CellSystems,SpinyCable;
       ${factories.join("\n")}
@@ -211,7 +245,7 @@ const DefensePanel=(()=>{
   function open(noise=false) {
     if(running) toggle();
     $("defensePanel").showModal();
-    NoisePanel.show(["profiles","storage","lumens","pores","waveforms"].includes(noise)?noise:noise===true);
+    NoisePanel.show(["profiles","storage","lumens","pores","waveforms","targeting","memory","renewal","selection"].includes(noise)?noise:noise===true);
     $("defenseLab").scrollTop=0;
     prepare();
   }
@@ -222,6 +256,10 @@ const DefensePanel=(()=>{
     LumenPanel.initialize(createWorker);
     PorePanel.initialize(createWorker);
     WaveformPanel.initialize(createWorker);
+    TargetPanel.initialize(createWorker);
+    MemoryPanel.initialize(createWorker);
+    RenewalPanel.initialize(createWorker);
+    SelectionPanel.initialize(createWorker);
     for(const [key,label] of Object.entries(D.cases)) $("defenseArm").add(new Option(`${key} / ${label}`,key));
     function sliders(items) {
       return items.map(([key,label,min=0,max=2,initial=1])=>`<label>${label}<output id="def-out-${key}"></output>
@@ -240,6 +278,10 @@ const DefensePanel=(()=>{
       LumenPanel.close();
       PorePanel.close();
       WaveformPanel.close();
+      TargetPanel.close();
+      MemoryPanel.close();
+      RenewalPanel.close();
+      SelectionPanel.close();
     };
     $("defenseFields").oninput=prepare;
     $("runDefense").onclick=run;

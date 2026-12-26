@@ -50,6 +50,17 @@
   <script defer src="pore-panel.js"></script>
   <script defer src="waveform-assay.js"></script>
   <script defer src="waveform-panel.js"></script>
+  <script defer src="target-field.js"></script>
+  <script defer src="target-assay.js"></script>
+  <script defer src="target-panel.js"></script>
+  <script defer src="memory-pathways.js"></script>
+  <script defer src="memory-assay.js"></script>
+  <script defer src="memory-panel.js"></script>
+  <script defer src="renewal-branch.js"></script>
+  <script defer src="renewal-assay.js"></script>
+  <script defer src="renewal-panel.js"></script>
+  <script defer src="selection-assay.js"></script>
+  <script defer src="selection-panel.js"></script>
   <script defer src="defense-panel.js"></script>
   <script defer src="cell-map.js"></script>
   <script defer src="reconstruction.js"></script>
@@ -384,6 +395,10 @@
           <button class="assay" id="openLumens"><i data-icon="dots"></i><span>Individual vesicles<small>Free DA, binding and fusion pores</small></span><i data-icon="arrow"></i></button>
           <button class="assay" id="openPores"><i data-icon="vesicle"></i><span>Fusion pores<small>Mobilize bound DA during a burst</small></span><i data-icon="arrow"></i></button>
           <button class="assay" id="openWave"><i data-icon="dots"></i><span>Pulse timing<small>Equal dose, different waveforms</small></span><i data-icon="arrow"></i></button>
+          <button class="assay" id="openTarget"><i data-icon="dots"></i><span>Synapse targeting<small>Which spine received the signal?</small></span><i data-icon="arrow"></i></button>
+          <button class="assay" id="openMemory"><i data-icon="vesicle"></i><span>Synaptic memory<small>Follow learning for 24 hours</small></span><i data-icon="arrow"></i></button>
+          <button class="assay" id="openRenewal"><i data-icon="branch"></i><span>Synaptic renewal<small>Track patterns through turnover</small></span><i data-icon="arrow"></i></button>
+          <button class="assay" id="openSelection"><i data-icon="scope"></i><span>Memory selection<small>Keep, update or forget</small></span><i data-icon="arrow"></i></button>
           <details id="otherTransport">
             <summary>Leak &amp; replenishment</summary>
             <div id="cycling"></div>
@@ -620,6 +635,10 @@
         <button id="lumenTab" aria-pressed="false" aria-controls="lumenLab">Vesicles</button>
         <button id="poreTab" aria-pressed="false" aria-controls="poreLab">Pores</button>
         <button id="waveTab" aria-pressed="false" aria-controls="waveLab">Timing</button>
+        <button id="targetTab" aria-pressed="false" aria-controls="targetLab">Targeting</button>
+        <button id="memoryTab" aria-pressed="false" aria-controls="memoryLab">Memory</button>
+        <button id="renewalTab" aria-pressed="false" aria-controls="renewalLab">Renewal</button>
+        <button id="selectionTab" aria-pressed="false" aria-controls="selectionLab">Selection</button>
       </div>
       <button id="closeDefense" class="square" aria-label="Close defense experiment"><i data-icon="x"></i></button>
     </div>
@@ -673,6 +692,360 @@
         <h3>What runs</h3>
         <p>Eight terminals replay the same release attempts with 70% initial GSH, 80% VMAT2 and 2&times; reactive iron. Conditioning uses a reduced DAT return kernel. A fresh 3D probe tests the conditioned terminals against tagged and untagged neighbors. S30 is the target advantage in retained AMPA after 30 minutes, not accumulated learning.</p>
         <p>Peroxide directs all MAO turnover to local peroxide. Shuttle routes an assumed share to respiration instead. Damage is cumulative protein adduction weighted by assumed functional reserve, not cell loss. <a href="sources/pathway.md" target="_blank" rel="noopener">Equations, units &amp; evidence</a></p>
+      </div>
+    </article>
+    <article id="selectionLab" hidden>
+      <div>
+        <div class="row"><button class="primary" id="runSelection">Run</button><button id="resetSelection">Reset</button>
+          <button id="saveSelection" disabled>Run CSV</button></div>
+        <progress id="selectionProgress" aria-label="Memory selection" max="1" value="0" hidden></progress>
+        <p id="selectionStatus" role="status"></p>
+        <fieldset id="selectionFields">
+          <label>Compare<select id="selectionMode">
+            <option value="combined">Build up all five mechanisms</option>
+            <option value="ablation">Remove one mechanism at a time</option>
+            <option value="gate">Confidence vs equal access</option>
+            <option value="forget">Six routes to forgetting</option>
+            <option value="sleep">Sleep replay vs re-teaching</option>
+            <option value="power">Mitochondrial tethering</option>
+            <option value="release">Adaptive dopamine budgets</option>
+            <option value="controls">Dopamine controls</option>
+            <option value="custom">Custom policy</option>
+          </select></label>
+          <div id="selectionBasic" class="memory-select">
+            <label>Seed<input id="sel-seed" type="number" min="0" max="4294967295" value="187" required></label>
+          </div>
+          <details id="selectionMaintenance"><summary>Renewal &amp; forgetting</summary></details>
+          <details id="selectionSleep"><summary>Sleep &amp; dopamine</summary></details>
+          <details id="selectionSupply"><summary>Energy &amp; environment</summary></details>
+        </fieldset>
+        <p id="selectionPlan"></p>
+      </div>
+      <div id="selectionView">
+        <div class="row"><h3>Memory selection</h3><small id="selectionCaption"></small></div>
+        <div id="selectionIntro" class="renewal-scope">
+          <h2>Which synapses should keep their proteins?</h2>
+          <p>Train three sets of cues. Then change the rules and teach a fourth set. A useful policy has to learn the new answers without forgetting the ones that still matter.</p>
+          <div class="memory-route">
+            <b>Practiced</b><span>The same cue still earns the same reward.</span>
+            <b>Quiet</b><span>Still useful, but no longer practiced while awake.</span>
+            <b>Changed</b><span>Reward switches to a different answer.</span>
+            <b>New</b><span>First seen after the switch.</span>
+          </div>
+          <p>Testing hides one input and supplies no dopamine. Chance is 25%. A quiet memory can look just like an obsolete one to a synapse.</p>
+        </div>
+        <section id="selectionResults" hidden>
+          <div class="renewal-scope">
+            <div class="memory-select">
+              <label>Condition<select id="selectionPick"></select></label>
+              <label>Trace<select id="selectionTrace">
+                <option value="change">New answer vs obsolete</option><option value="cohorts">Four cue groups</option>
+                <option value="sites">Labels, saturation &amp; proximity</option>
+              </select></label>
+            </div>
+            <div id="selectionChart"></div>
+            <div id="selectionStats"></div>
+            <p id="selectionNote"></p>
+          </div>
+          <div class="row"><h3>Policy comparison</h3><button id="selectionHistoryCSV">Timeline CSV</button></div>
+          <label>Columns<select id="selectionColumns"><option value="performance">Recall by cue group</option>
+            <option value="efficiency">Bits per resource</option><option value="work">Post-switch cost</option></select></label>
+          <div class="defense-scroll"><table><thead><tr id="selectionHead"></tr></thead><tbody id="selectionRows"></tbody></table></div>
+          <p id="selectionHelp"></p>
+          <div class="row"><h3>Inspect a cue</h3><button id="selectionProbesCSV">Cues CSV</button><button id="selectionEventsCSV">Events CSV</button></div>
+          <div class="memory-select">
+            <label>Group<select id="selectionGroup"><option value="changed">Changed</option><option value="quiet">Quiet</option>
+              <option value="practiced">Practiced</option><option value="new">New</option></select></label>
+            <label>Cue<select id="selectionCue"></select></label>
+          </div>
+          <p id="selectionAnswer"></p>
+          <div id="selectionGrid"></div>
+          <p>Extra AMPA by zone and answer. Brighter cells have higher local confidence. The last row is hidden at recall.</p>
+          <div class="row"><h3>Resource ledger</h3><button id="selectionSitesCSV">Sites CSV</button></div>
+          <div id="selectionCosts" class="renewal-ledger"></div>
+          <details><summary>Clearance, transport &amp; replacement</summary><div id="selectionFlux" class="renewal-ledger"></div></details>
+        </section>
+        <details><summary>How is useful memory measured?</summary>
+          <p>Each group has the same number of cues. Scores use the final answer key, even at the switch before updating. Obsolete means giving the original answer on a changed cue. Compare this with correct updates: simply losing the old answer is not relearning.</p>
+          <p>Sleep is a reduced reactivation model. Priority depends on ambiguity and weakening of the response, not the correct answer. Only the re-teaching control supplies the true address again. Damage combines a terminal adduct estimate with an assumed local proxy. This is not a prediction about a person. <a href="sources/pathway.md#memory-selection" target="_blank" rel="noopener">Methods and limits</a></p>
+        </details>
+      </div>
+    </article>
+    <article id="renewalLab" hidden>
+      <div>
+        <div class="row"><button class="primary" id="runRenewal">Run</button><button id="resetRenewal">Reset</button>
+          <button id="saveRenewal" disabled>Run CSV</button></div>
+        <progress id="renewalProgress" max="1" value="0" hidden aria-label="Renewal progress"></progress>
+        <p id="renewalStatus" role="status"></p>
+        <fieldset id="renewalFields">
+          <label>Experiment<select id="renewalDesign">
+            <option value="late">What maintains a memory?</option>
+            <option value="persistence">Competing memory mechanisms</option>
+            <option value="switch">Kinase &amp; translation controls</option>
+            <option value="capture">Strong &amp; weak neighbors</option>
+            <option value="placement">Mitochondrial proximity</option>
+            <option value="resources">Local protein competition</option>
+            <option value="energy">Mitochondria &amp; ATP supply</option>
+            <option value="interference">Old vs new patterns</option>
+            <option value="background">Noise after training</option>
+            <option value="gates">Induction &amp; network size</option>
+            <option value="strategies">Dose vs rehearsal</option>
+            <option value="spacing">Equal DA, different spacing</option>
+            <option value="aging">Aging &amp; stress</option>
+            <option value="long">14-day stress test</option>
+            <option value="controls">Nulls &amp; sensitivity</option>
+            <option value="single">Custom condition</option>
+          </select></label>
+          <div id="renewalBasic" class="memory-select">
+            <label>Seed<input type="number" id="renew-seed" min="0" max="4294967295" required value="187"></label>
+          </div>
+          <details id="renewalLearning"><summary>Learning schedule</summary></details>
+          <details id="renewalLoops"><summary>Feedback mechanisms</summary></details>
+          <details id="renewalProtein"><summary>Translation &amp; transport</summary></details>
+          <details id="renewalPower"><summary>Energy &amp; stress</summary></details>
+          <details id="renewalDonor"><summary>Neighbor experiment</summary></details>
+        </fieldset>
+        <p id="renewalPlan"></p>
+      </div>
+      <div id="renewalView">
+        <div class="row"><h3>What survives replacement?</h3><small id="renewalCaption"></small></div>
+        <div id="renewalSetup" class="renewal-scope">
+          <h2>Follow the pattern, not just the protein.</h2>
+          <div class="memory-route" id="renewalSteps"></div>
+          <p id="renewalIntro"></p>
+        </div>
+        <section id="renewalResults" hidden>
+          <div class="renewal-scope">
+            <div class="memory-select">
+              <label>Condition<select id="renewalPick"></select></label>
+              <label>Trace<select id="renewalMetric"></select></label>
+            </div>
+            <div id="renewalChart"></div>
+            <div id="renewalStats"></div>
+            <p id="renewalNote"></p>
+          </div>
+          <div class="row"><h3>Matched conditions</h3><button id="saveRenewalTime">Timeline CSV</button></div>
+          <div class="defense-scroll"><table><thead><tr id="renewalHead"></tr></thead>
+            <tbody id="renewalRows"></tbody></table></div>
+          <p id="renewalCompareNote"></p>
+          <div class="row"><h3 id="renewalBudgetTitle">Cumulative costs</h3></div>
+          <div class="renewal-ledger" id="renewalBudget"></div>
+          <section id="renewalInspector">
+            <div class="row"><h3>Partial cue recall</h3><button id="saveRenewalProbes">Probes CSV</button></div>
+            <label>Cue <output id="renewalCueLabel"></output><input id="renewalCue" type="range" min="1" value="1"></label>
+            <p id="renewalGuess"></p>
+            <div id="renewalLanes"></div>
+            <div class="row"><h3>Local molecular inventory</h3><button id="saveRenewalSites">Sites CSV</button></div>
+            <label>Inspect one of the four input zones<select id="renewalZone"></select></label>
+            <div class="defense-scroll"><table><thead><tr><th>Site</th><th>AMPA at mark</th><th>Now</th>
+              <th>Label left</th><th>PSD-95</th><th>PKM&zeta;</th><th>Other aPKC</th><th>pT286</th><th>GluN2B</th></tr></thead>
+              <tbody id="renewalSites"></tbody></table></div>
+            <p id="renewalLocal"></p>
+            <details><summary>Resource breakdown &amp; aging</summary><div id="renewalLedger" class="renewal-ledger"></div></details>
+          </section>
+        </section>
+        <details><summary>What the experiment measures</summary>
+          <p>Each association links four input zones to one of four possible answers. During recall, only three zones vote using their AMPA and neck-dependent strength. No dopamine, answer key or plasticity enters the probe. Chance is 25%. Corrected bits subtract the mean of 99 label shuffles. Small negative results are noise.</p>
+          <p>Marking labels resident AMPA, PSD-95 and atypical PKCs, not every molecule in the cell. The chase follows their replacement. The pattern score is a correlation across AMPA counts, not accuracy. Feedback strengths, accelerated stress and the damage scale are illustrative assumptions.</p>
+          <p>Correct twice means correct at marking and final recall. Excess retained subtracts the expected count for shuffled answers. Ratios are omitted when this difference is nonpositive. The damage proxy adds one-second bouton adducts per packet to a hypothetical local oxidative burden over the full run. These are not measured injuries or whole-neuron lifetime budgets.</p>
+          <p>Neighbor runs instead apply a prescribed strong induction and weak tags, without testing cue recall. <a href="sources/pathway.md#synaptic-renewal" target="_blank" rel="noopener">Equations, evidence and limits</a></p>
+        </details>
+      </div>
+    </article>
+    <article id="memoryLab" hidden>
+      <div>
+        <div class="row"><button class="primary" id="runMemory">Run</button><button id="resetMemory">Reset</button>
+          <button id="saveMemory" disabled>Run CSV</button></div>
+        <progress id="memoryProgress" max="1" hidden aria-label="Synaptic memory simulation"></progress>
+        <p id="memoryStatus" role="status"></p>
+        <fieldset id="memoryFields">
+          <label>Experiment<select id="memoryDesign">
+            <option value="retention">Scaffold survival</option>
+            <option value="compare">Adaptation vs extra DA</option>
+            <option value="history">Local vs shuffled past</option>
+            <option value="clamp">Dynamic vs resting regulators</option>
+            <option value="pathways">Remove one mechanism</option>
+            <option value="enzymes">Enzymes and phosphatases</option>
+            <option value="controls">Timing and null controls</option>
+            <option value="dose">Release dose</option>
+            <option value="single">Custom condition</option>
+          </select></label>
+          <div class="storage-pair">
+            <label>Decisions / arm<select id="mem-trials"><option>128</option><option selected>512</option>
+              <option>2048</option><option>4096</option></select></label>
+            <label>Seed<input id="mem-seed" type="number" min="0" max="4294967295" value="187" required></label>
+          </div>
+          <label>Released DA <output id="memoryDose"></output>
+            <input id="mem-dose" type="range" min="0" max="1500" step="25" value="300"></label>
+          <label>Long-lived capture fraction<select id="mem-stabilize">
+            <option value="0">None / 2 h mean lifetime</option><option value=".25">25% long-lived</option>
+            <option value=".5">50% long-lived</option><option value="1">100% long-lived</option></select></label>
+          <label>Long-lived mean lifetime (h)<select id="mem-lifetime"><option>12</option><option selected>48</option><option>96</option></select></label>
+          <label>Tonic DA<select id="mem-bath"><option value="0">None</option>
+            <option value=".0102" selected>10.2 nM</option><option value=".025">25 nM</option></select></label>
+          <label>DA after glutamate <output id="memoryDelay"></output>
+            <input id="mem-delay" type="range" min="0" max="3000" step="50" value="400"></label>
+          <details><summary>Receptors &amp; cAMP</summary><div id="memoryReceptors"></div></details>
+          <details><summary>Kinases &amp; capture</summary><div id="memoryKinases"></div></details>
+          <details><summary>Stimulus &amp; accounting</summary><div id="memoryProtocol"></div></details>
+        </fieldset>
+        <p id="memoryPlan"></p>
+        <p>The same calcium replay reaches all four spines. No pathway gets a target label or a perfect baseline. All long-lived fractions are hypothetical.</p>
+      </div>
+      <div id="memoryView">
+        <div class="row"><h3>Which spine remembers?</h3><small id="memoryCaption">D1 / four possible targets</small></div>
+        <div id="memoryScope">
+          <div id="memorySetup">
+            <div class="memory-route"><b>D1</b><span>GRK &amp; arrestin</span><b>cAMP</b><span>AC1 / AC5 &middot; PDE4 / 10A</span>
+              <b>PKA</b><span>AKAP &middot; DARPP-32 &middot; PP1</span><b>Capture</b><span>GluA1 &amp; actin</span></div>
+            <p>Can a spine suppress background activity without losing a brief signal? Run the experiment to follow receptor activity through to three delayed measurements.</p>
+          </div>
+          <div id="memoryResults" hidden>
+            <div class="memory-select">
+              <label>Condition<select id="memoryPick"></select></label>
+              <label>Decode from<select id="memoryReadout"><option value="strength">Synaptic strength</option>
+                <option value="ampa">Anchored AMPA</option><option value="head">Head diameter</option></select></label>
+            </div>
+            <div id="memoryTimeline"></div>
+            <div id="memoryTimes" class="group" aria-label="Measurement time" role="group">
+              <button data-age="0" aria-pressed="false">30 min</button><button data-age="1" aria-pressed="false">4 hours</button>
+              <button data-age="2" aria-pressed="true">24 hours</button>
+            </div>
+            <div id="memoryStats"></div>
+            <p id="memoryInference"></p>
+          </div>
+        </div>
+        <section id="memoryDetails" hidden>
+          <div class="row"><h3>Matched conditions</h3><small id="memoryAge"></small></div>
+          <div class="defense-scroll"><table><thead><tr><th>Condition</th><th>DA</th><th>Bits</th><th>Correct</th>
+            <th>Bits / 1k DA</th><th>Bits / DA converted</th><th>Bits / 1M ATP</th><th>Bits / hit</th></tr></thead><tbody id="memoryRows"></tbody></table></div>
+          <p>DA is the released dose. Converted DA and expected hits count one second of terminal chemistry, not a day of damage. ATP includes maintenance through the selected age.</p>
+          <div id="memoryCompare">
+            <div><h3>Held-out decisions</h3><div id="memoryMatrix"></div><small>Intended row / decoded column</small>
+              <p id="memorySignal"></p></div>
+            <div><h3>Resource cost</h3><div id="memoryBudget"></div></div>
+          </div>
+          <details><summary>ATP, GTP and turnover ledger</summary><div id="memoryLedger"></div>
+            <p>One second of presynaptic chemistry plus four spines. Gross energy includes extrapolated tonic signaling and background protein replacement through the selected age. Active energy excludes that extrapolation. ATP equivalents add GTP and the extra phosphate cost of amino acid activation.</p>
+          </details>
+          <div class="row"><h3>One molecular history</h3><button id="saveMemoryTrials">Trials CSV</button>
+            <button id="saveMemoryTrace">Trace CSV</button></div>
+          <label>Decision <output id="memoryTrialLabel"></output><input id="memoryTrial" type="range" min="1" step="1"></label>
+          <div class="memory-select">
+            <label>Signal<select id="memoryChannel"></select></label>
+            <label>Spine<select id="memorySpine"><option value="0">S1</option><option value="1">S2</option>
+              <option value="2">S3</option><option value="3">S4</option></select></label>
+          </div>
+          <div id="memoryTrace"></div>
+          <p id="memoryTrialNote"></p>
+          <div class="defense-scroll"><table><thead><tr><th>Spine</th><th>AMPA</th><th>Head (&micro;m)</th><th>Strength</th><th>Scaffold</th></tr></thead>
+            <tbody id="memorySpines"></tbody></table></div>
+        </section>
+        <details><summary>What counts as memory?</summary>
+          <p>For each age and measure, the observer sees only which spine has the largest value, or a tie. Bits are corrected against 199 shuffled target assignments. Test accuracy comes from a separate half of the trials. Chance is 25%; the ceiling is 2 bits.</p>
+          <p>Neither the receptor benchmark nor the ideal subtraction benchmark drives the intracellular pathway. Strength is a relative AMPA current with a neck resistance correction, not a measured EPSP. The 24-hour model samples protein lifetimes and background exchange, not every millisecond of a day. <a href="sources/pathway.md" target="_blank" rel="noopener">Methods and sources</a></p>
+        </details>
+      </div>
+    </article>
+    <article id="targetLab" hidden>
+      <div>
+        <div class="row"><button class="primary" id="runTarget">Run</button><button id="resetTarget">Reset</button>
+          <button id="saveTarget" disabled>Run CSV</button></div>
+        <progress id="targetProgress" max="1" hidden aria-label="Targeting progress"></progress>
+        <p id="targetStatus" role="status"></p>
+        <fieldset id="targetFields">
+          <label>Compare<select id="targetDesign">
+            <option value="overview">Geometry and pulse shape</option>
+            <option value="clusters">Receptor location</option>
+            <option value="placement">DAT location vs abundance</option>
+            <option value="noise">Noise and pooling</option>
+            <option value="observer">Absolute vs baseline change</option>
+            <option value="pair">Sharp vs broad</option>
+            <option value="dose">Dose sweep</option>
+            <option value="single">Custom condition</option>
+          </select></label>
+          <div class="storage-pair">
+            <label>Decisions / arm<select id="target-trials"><option>128</option><option selected>512</option>
+              <option>2048</option><option>4096</option></select></label>
+            <label>Seed<input id="target-seed" type="number" min="0" max="4294967295" step="1" value="187"></label>
+          </div>
+          <label>DA per pulse<output id="targetDose"></output>
+            <input id="target-dose" type="range" min="0" max="3000" step="25" value="300"></label>
+          <label>Extracellular space<select id="target-geometry"><option value="sleeves">Astrocyte channels</option>
+            <option value="open">No glial walls</option></select></label>
+          <label>Receptor placement<select id="target-layout"><option value="aligned">Facing the pore</option>
+            <option value="offset">Offset by 100 nm</option><option value="cap">Five-patch cap</option>
+            <option value="diffuse">Diffuse</option><option value="side">Side cluster</option></select></label>
+          <label>DAT placement<select id="target-dat"><option value="uniform">Across the axon</option>
+            <option value="bridge">Between spines</option><option value="double">Double across axon</option></select></label>
+          <label>Binding sites<select id="target-profile"><option value="mixed">D1-D5 mixed (hypothesis)</option>
+            <option value="D1">D1 only</option><option value="D2">D2 only</option></select></label>
+          <label>Decoder input<select id="target-readout"><option value="level">Integrated response</option>
+            <option value="change">Change from pre-pulse</option>
+            <option value="prior100">Change from 100 ms earlier</option>
+            <option value="prior500">Change from 500 ms earlier</option></select></label>
+          <details><summary>Particles, sites &amp; controls</summary>
+            <label>Pore waveform<select id="target-sharp"><option value="1">Sharp / 0.6 ms</option><option value="0">Broad / 2.6 ms</option></select></label>
+            <label>Receptors per spine<select id="target-copies"><option value="1">60</option><option value="2">120</option><option value="4">240</option></select></label>
+            <label>Paired D1-D2 attenuation<select id="target-heteromer"><option value="0">Off</option>
+              <option value=".5">50%</option><option value="1">100%</option></select></label>
+            <label>Ambient DA<select id="target-bath"><option value=".0102">10.2 nM</option><option value="0">None</option><option value=".025">25 nM</option></select></label>
+            <label>DAT copies before scaling<select id="target-transporters"><option>0</option>
+              <option>400</option><option selected>1600</option><option>6400</option></select></label>
+            <label>DAT association (/&micro;M/s)<select id="target-datOn"><option>1</option><option>10</option><option>50</option></select></label>
+            <label>DAT turnover (/s)<select id="target-turnover"><option>1.5</option><option>10</option></select></label>
+            <label>Diffusion (&micro;m&sup2;/s)<select id="target-diffusion"><option>155</option><option selected>310</option><option>620</option></select></label>
+            <label>Outer boundary<select id="target-wide"><option value="0">Reference</option><option value="1">Expand by 0.5 &micro;m</option></select></label>
+            <label>Addressing<select id="target-linked"><option value="1">Source faces intended spine</option>
+              <option value="0">Independent source (null)</option></select></label>
+            <label>Independent replays per decision<select id="target-repeats"><option>1</option><option>4</option></select></label>
+          </details>
+        </fieldset>
+        <p>All four spines are equally eligible. Only the release site carries the address. The observer sees receptor signals, not particle labels or source position.</p>
+      </div>
+      <div id="targetView">
+        <div class="row"><h3>Which spine received the signal?</h3><small id="targetCaption"></small></div>
+        <div id="targetScope">
+          <div class="row">
+            <label>Condition<select id="targetPick"></select></label>
+            <label>Depth<output id="targetDepthLabel"></output><input type="range" id="targetDepth" value="7" min="0" max="14"></label>
+          </div>
+          <div id="targetMap"></div>
+          <div id="targetLegend"><span>Axon</span><span>Spines</span><span>Astrocyte</span><span>Receptors</span><span>DAT</span></div>
+          <p id="targetHint"></p>
+        </div>
+        <div id="targetResults" hidden>
+          <div class="row"><h3>Information per decision</h3><small>Chance 25% / ceiling 2 bits</small></div>
+          <div id="targetStats"></div>
+          <div class="defense-scroll"><table><thead><tr><th>Condition</th><th>Bits</th><th>Correct</th><th>On binds</th><th>Off binds</th><th>DAT in</th></tr></thead>
+            <tbody id="targetRows"></tbody></table></div>
+          <div id="targetAnalysis">
+            <div><h3>Held-out decisions</h3><div id="targetMatrix"></div><small>Rows: intended / columns: decoded</small></div>
+            <div><h3>Cost of signaling</h3>
+              <label>After local escape<select id="targetCost"><option value="">No further uptake</option>
+                <option value="recovered">Return at 100 ms</option></select></label>
+              <div id="targetRatios"></div></div>
+          </div>
+          <p id="targetNote"></p>
+          <div class="row"><h3>Inspect one decision</h3><button id="saveTargetRows">Trials CSV</button>
+            <button id="saveTargetEvents">Events CSV</button></div>
+          <label>Decision<output id="targetIndexLabel"></output><input type="range" id="targetIndex" min="1" step="1"></label>
+          <p id="targetTrial"></p>
+          <details id="targetWalk"><summary>Follow one dopamine molecule</summary>
+            <div class="row"><label>Pulse / molecule<select id="targetParticle"></select></label>
+              <button id="saveTargetPath">Path CSV</button></div>
+            <div id="targetProjection"></div>
+            <label>Jump<output id="targetJumpLabel"></output><input type="range" id="targetJump" min="0" step="1"></label>
+            <p id="targetPosition"></p>
+          </details>
+          <div class="defense-scroll"><table><thead><tr><th>Pulse</th><th>ms</th><th>DA id</th><th>Site</th><th>Spine</th><th>Event</th></tr></thead>
+            <tbody id="targetEvents"></tbody></table></div>
+        </div>
+        <details><summary>How to read these results</summary>
+          <p>Each 100 nm voxel represents fluid or tissue. The map is one slice through the simulated volume. Each DA particle can bind, dissociate, rebind, enter DAT or leave the box. Escape is not destruction.</p>
+          <p>Bits measure the association between the target and the strongest Gs-like and Gi-like spine signals over 100 ms. The shuffle correction can give negative estimates near zero. Accuracy uses separate training and test halves. This is not long-term learning or a measurement in living tissue.</p>
+          <p>Costs are gross one-second presynaptic estimates. No ATP is assigned to making new transporters or moving receptors. The mixed receptor and paired-signaling modes are hypotheses. <a href="sources/pathway.md" target="_blank" rel="noopener">Methods &amp; assumptions</a></p>
+        </details>
       </div>
     </article>
     <article id="waveLab" hidden>
