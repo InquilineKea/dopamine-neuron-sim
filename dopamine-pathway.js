@@ -26,7 +26,8 @@ function makeDopaminePathway(data, field, kinetics) {
     if (!Object.hasOwn(profiles, options.profile) || !["lab", "qc"].includes(options.competition))
       throw RangeError("Unknown terminal profile");
     for (const key of Object.keys(defaults)) {
-      if (typeof defaults[key] === "number" && !(Number.isFinite(options[key]) && options[key] >= 0))
+      if (!Object.hasOwn(kinetics.defaults, key) && typeof defaults[key] === "number" &&
+          !(Number.isFinite(options[key]) && options[key] >= 0))
         throw RangeError(`Invalid ${key}`);
     }
     if (options.holo != null && !(Number.isFinite(options.holo) && options.holo >= 0 && options.holo <= 1))
@@ -208,10 +209,11 @@ function makeDopaminePathway(data, field, kinetics) {
   function residuals(s) {
     return { mass: sum(s.x) + s.exported - s.th - s.initial, tracer: sum(s.tag) + s.taggedExport - s.made,
       reducing: 100 * (s.nadph - 1) - s.replenished + s.reduced + s.cycle / 2 + s.gr + s.prx,
-      ...kinetics.balance(s), pterin: s.x.bh4 + s.x.bh2 - s.pterin,
+      ...kinetics.balance(s), ...kinetics.fieldBalance(s, s.x.daq),
+      pterin: s.x.bh4 + s.x.bh2 - s.pterin,
       tyrosine: s.x.tyr + s.x.tyrpool + s.catabolized + s.th - s.imported - s.initialTyr };
   }
-  return { version: "1.1.0", profiles, defaults, create, external, rates, advance, branches, damage,
+  return { version: "1.2.0", profiles, defaults, create, external, rates, advance, branches, damage,
     residuals, mm, si, hill };
 }
 

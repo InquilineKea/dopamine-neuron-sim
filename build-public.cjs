@@ -12,7 +12,7 @@ const project = "snc-msn-dopamine-simulator";
 const styles = ["style", "atlas", "feedback", "cell", "reconstruction", "trials", "circuit", "pulse", "performance"];
 const scripts = [
   "channels", "nigra", "spine-dynamics", "anatomy", "homeostasis", "systems", "cable", "model",
-  "release-field", "redox-kinetics", "dopamine-pathway", "pulse-trace", "pulse-panel",
+  "release-field", "oxidative-domains", "redox-kinetics", "dopamine-pathway", "pulse-trace", "pulse-panel",
   "cell-map", "reconstruction", "neuron", "terminal", "sources/backbones", "sources/feedback-structures",
   "molecules", "feedback", "tissue", "instruments", "trials", "molecular-batch", "spine-gpu",
   "compute-workers", "acceleration", "performance-panel", "trial-panel", "circuit-panel", "app"
@@ -104,8 +104,12 @@ Press **+300 pA** to stimulate the SNc
 neuron and switch between Spikes and DA. Try Pair + compare to observe changes in
 the selected spine. No installation or uploads are needed.
 
-Choose **Trace dopamine** (or open #pulse) to run four controlled trials of
-quantal release and spatial diffusion. See [pathway sources and limits](sources/pathway.md).
+Open [Trace dopamine](https://inquilinekea.github.io/${project}/#pulse) to
+compare inputs and inspect dopamine quinone inside the terminal. Under
+**Oxidation & trapping**, move the source between the cell membrane and
+the mitochondrion. Run the same seed with **Uniform source & finite traps**
+for a matched control. Scrub the paired trace and move the radial probe.
+See [pathway sources and limits](sources/pathway.md).
 
 This public edition uses procedurally generated neurons and spine positions, not
 specimen reconstructions. The SNc inward pacemaker drive defaults to 0.6x for

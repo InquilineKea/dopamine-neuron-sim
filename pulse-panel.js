@@ -55,6 +55,7 @@ const PulsePanel = (() => {
         `<tr><td>${key}</td><td>${n}</td><td>${PathwayData.basis[key]}</td></tr>`).join("") + "</tbody></table>";
     $("pulseMetric").onchange = () => { scrub(); chart(); };
     $("pulseScrub").oninput = () => { scrub(); chart(); };
+    $("domainProbe").oninput = () => showDomains(settings());
     $("pulseEvent").onchange = () => inspect(value("pulseEvent") - 1);
     $("peakPulse").onclick = () => {
       const { rows, peakDA } = result.arms[3];
@@ -84,8 +85,11 @@ const PulsePanel = (() => {
   }
 
   function settings() {
+    const uniform = value("pulseDomains") === 2;
     const chemistry = { profile: $("pulseProfile").value, competition: $("pulseCompetition").value,
-      feedback: value("pulseFeedback"), tonicNM: value("pulseTonic") };
+      feedback: value("pulseFeedback"), tonicNM: value("pulseTonic"), microdomains: !!value("pulseDomains"),
+      sourceBias: uniform ? 0 : value("domainBias") / 100, surfaceFraction: uniform ? 0 : value("domainSites") / 100,
+      nqoNear: uniform ? 1 : value("domainEnzyme"), dq: value("domainD") };
     if ($("pulseHolo").value !== "variant") chemistry.holo = value("pulseHolo");
     const parameters = {};
     for (const [key] of tuning) {
@@ -100,9 +104,88 @@ const PulsePanel = (() => {
       cue: $("pulseCue").value, delay: value("pulseDelay"), condition: value("pulseCondition") };
   }
 
+  function showDomains(config) {
+    const { chemistry, parameters } = config;
+    $("domainView").hidden = !chemistry.microdomains;
+    $("domainControls").hidden = value("pulseDomains") !== 1;
+    if (!chemistry.microdomains) return;
+    slider($("domainBias"));
+    const bias = value("domainBias");
+    $("domainBiasValue").textContent = !bias ? "Uniform" : `${Math.abs(bias)}% ${bias > 0 ? "mito" : "rim"}`;
+    slider($("domainSites"), $("domainSitesValue"), "%");
+    slider($("domainEnzyme"), $("domainEnzymeValue"), "\u00d7 bulk");
+    if (result) {
+      const i = value("pulseScrub"), r = result.arms[3].rows[i];
+      $("domainStamp").textContent = `Paired / ${r.ms} ms`;
+      drawDomains(result.profiles[i], r.mito_DAQ_uM, r.rim_DAQ_uM, r.DAQ_uM,
+        r.mito_thiol_adduct_uM, r.bulk_thiol_adduct_uM, r.near_NQO1_DAQ_uM, r.NQO1_DAQ_uM);
+    } else {
+      // A separate unit-flux preview. It never advances the live cell or a trial.
+      const a = DopaminePathway.create(chemistry), m = a.domains;
+      const nqo = PulseTrace.nqoCapacity(a, { ...sim.p, ...parameters });
+      RedoxKinetics.compete(a, a.options, 0, 0.02, 0, 0, nqo, 100, 0.02);
+      $("domainStamp").textContent = "Preview / 1 \u00b5M/s for 20 ms";
+      drawDomains(m.q, m.surface, m.rim, m.mean, m.surfaceAdduct, m.bulkAdduct, m.nearReduction, a.reducedQ);
+    }
+  }
+
+  function drawDomains(q, surface, rim, mean, captured, bulk, near, reduced) {
+    const pct = (x, total) => total > 0 ? `${number(100 * x / total)}%` : "\u2014";
+    $("domainRatio").textContent = mean > 0 ? `${number(surface / mean)}\u00d7` : "\u2014";
+    $("domainTraps").textContent = pct(captured, captured + bulk);
+    $("domainNear").textContent = pct(near, reduced);
+    const distance = value("domainProbe"), dr = 200 / q.length;
+    const points = [[0, surface], ...Array.from(q, (v, i) => [(i + 0.5) * dr, v]), [200, rim]];
+    const j = points.findIndex(([d]) => d >= distance);
+    const [a, low] = points[Math.max(0, j - 1)], [b, high] = points[j];
+    const probe = a === b ? low : low + (high - low) * (distance - a) / (b - a);
+    slider($("domainProbe"));
+    $("domainProbeValue").textContent = `${distance} nm / ${number(probe * 1e6)} pM`;
+    $("domainLegend").textContent = `Cyan = mean (${number(mean * 1e6)} pM); gold = higher DAQ. ` +
+      "Surface traps: share of protein-thiol binding on the mitochondrion. Near reduction: share of NQO1-mediated DAQ reduction within 40 nm. " +
+      (result ? "Cumulative shares include preconditioning." : "Run to replace the unit-source preview with the paired trace.");
+
+    const g = $("domainMap").getContext("2d");
+    const circle = r => { g.beginPath(); g.arc(220, 220, r, 0, Math.PI * 2); };
+    g.clearRect(0, 0, 440, 440);
+    const color = v => {
+      const x = mean ? v / mean : 0;
+      const from = x < 1 ? [12, 35, 67] : [55, 191, 195];
+      const to = x < 1 ? [55, 191, 195] : [255, 171, 51];
+      return `rgb(${from.map((c, i) => Math.round(c + (to[i] - c) * (x < 1 ? x : Math.min(1, x - 1)))).join(",")})`;
+    };
+    for (let i = q.length - 1; i >= 0; i--) {
+      circle(90 + 120 * (i + 1) / q.length);
+      g.fillStyle = color(q[i]); g.fill();
+    }
+    circle(90); g.fillStyle = "#152634"; g.fill();
+    g.strokeStyle = "#f5c87a"; g.lineWidth = 5; g.stroke();
+    g.lineWidth = 7; g.lineCap = "round";
+    for (let i = -2; i <= 2; i++) {
+      const y = 220 + 25 * i, w = 62 - 6 * i ** 2;
+      g.beginPath(); g.moveTo(220 - w, y);
+      g.bezierCurveTo(205, y - 22, 235, y + 22, 220 + w, y); g.stroke();
+    }
+    circle(90 + distance * 0.6); g.lineWidth = 3; g.strokeStyle = "#fff"; g.stroke();
+    const plot = $("domainPlot").getContext("2d");
+    const max = Math.max(...q, surface, rim) || 1;
+    const x = d => 8 + 4.02 * d, y = v => 116 - 104 * v / max;
+    plot.clearRect(0, 0, 820, 154);
+    plot.fillStyle = "#5de2e21a"; plot.fillRect(8, 4, x(40) - 8, 112);
+    plot.strokeStyle = "#52cbd0"; plot.lineWidth = 2; plot.setLineDash([9, 6]);
+    plot.beginPath(); plot.moveTo(8, y(mean)); plot.lineTo(812, y(mean)); plot.stroke();
+    plot.setLineDash([]); plot.strokeStyle = "#ffbf65"; plot.lineWidth = 4; plot.beginPath();
+    for (const [d, v] of points) plot.lineTo(x(d), y(v));
+    plot.stroke();
+    plot.fillStyle = "#fff"; plot.beginPath(); plot.arc(x(distance), y(probe), 7, 0, 2 * Math.PI); plot.fill();
+    plot.fillStyle = "#b8cddd"; plot.font = "21px Consolas, monospace"; plot.textAlign = "left";
+    plot.fillText("0 nm / mito", 8, 148); plot.textAlign = "right"; plot.fillText("200 nm / membrane", 812, 148);
+  }
+
   function prepare() {
     result = partial = null;
     const config = settings(), profile = DopaminePathway.profiles[config.chemistry.profile];
+    showDomains(config);
     const q = config.release;
     const bath = config.chemistry.tonicNM;
     $("pulseCaptureLabel").hidden = sim.p.type !== "D1";
@@ -206,6 +289,7 @@ const PulsePanel = (() => {
     const input = $("pulseScrub");
     input.min = test ? rows.findIndex(r => r.ms > result.probeAt) : 0;
     const r = rows[+input.value];
+    if (result.profiles) showDomains(result.config);
     if (result.slices) spatialSample(result.slices[+input.value], r, result.sites,
       result.arms[3].events, result.config.release.distance);
     slider(input);
@@ -266,6 +350,9 @@ const PulsePanel = (() => {
         ["NQO1: DAQ (\u00b5M)", a => a.before.NQO1_DAQ_uM], ["NQO1: AC (\u00b5M)", a => a.before.NQO1_AC_uM],
         ["DOPAL adducts (\u00b5M)", a => a.before.DOPAL_adduct_uM],
         ["Quinone adducts (\u00b5M)", a => a.before.quinone_adduct_uM],
+        ...(result.profiles ? [["Mito thiol capture (\u00b5M)", a => a.before.mito_thiol_adduct_uM],
+          ["Bulk thiol capture (\u00b5M)", a => a.before.bulk_thiol_adduct_uM],
+          ["Mito DAQ (pM)", a => 1e6 * a.before.mito_DAQ_uM]] : []),
         ["Adducts + oxidation (\u00b5M eq.)", a => a.before.damage_uM], ["ATP (%)", a => a.before.ATP_pct],
         ["Acute PKA (activity \u00b7 s)", a => a.pkaArea], ["Acute CaMKII (activity \u00b7 s)", a => a.camkArea],
         ["AMPA (% of initial)", a => a.before.AMPA_pct], ["Washout 10 min (%)", a => a.ten.ampa],

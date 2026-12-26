@@ -1,4 +1,4 @@
-# Trace dopamine: sources and model boundaries (1.1.0)
+# Trace dopamine: sources and model boundaries (1.2.0)
 
 This is a numerical experiment, not a validated biological preparation or a
 prediction about a person. It takes four independent copies of the selected
@@ -111,6 +111,67 @@ DAQ affinity are scenarios, not identified neuronal kinetics. A fixed
 active fraction overrides variant/FAD/NRF2 scaling in this assay only.
 The modeled one-electron cycle costs half a NADPH per turn and returns
 the carbon to its starting pool. Ascorbate is externally buffered.
+
+## Intracellular oxidative microdomains
+
+This is a radial model of **one mitochondrion-containing terminal**, not
+a reconstruction. [Immuno-EM of striatal dopamine terminals](https://www.nature.com/articles/ncomms6244/figures/2)
+shows heterogeneous mitochondria. [Van Laar et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC2759724/)
+identified dopamine-modified proteins in isolated rat brain mitochondria
+and cultured cells. Neither study measures a spatial oxidation rate in a
+living bouton. Mitochondrial capture here means binding at an effective
+cytosol-facing boundary, not mitochondrial entry or loss of respiration.
+[Aminochrome reduction by NQO1 in a cell model](https://pmc.ncbi.nlm.nih.gov/articles/PMC4833033/)
+does not establish local enzyme abundance. [Rodent immunohistochemistry](https://doi.org/10.1002/cne.20048)
+did not detect neuronal NQO1. Test zero activity as well as nonzero
+scenarios. None of the enzyme distributions or fixed fractions are
+measurements in humans with P187S.
+
+The cytosolic interval from radius 150 to 350 nm is divided into 20 shells.
+The solver advances free DAQ, Q, by backward Euler finite volumes:
+
+```
+dQ/dt = D/r^2 * d/dr(r^2 dQ/dr) + s_bulk - k(r) Q
+```
+
+Shell weights are differences of cubed radii divided by the whole annulus
+difference. The weights partition the caller's existing reference volume,
+not extra carbon pools. Equal and opposite face fluxes use the spherical
+area at each interface. The inner face has an imposed source minus a
+protein-thiol sink (Robin condition); the outer face has an imposed source.
+Both include half-cell diffusion resistance. No DAQ escapes through either
+membrane. Source bias +0.6 puts 60% of **already debited** dopamine oxidation
+at the mitochondrial face and 40% in the bulk. Negative bias moves the
+localized fraction to the cell membrane. This is not an extra ROS source.
+The DAQ diffusivity of 206 um^2/s is an assumed reference, not measured
+intracellular transport. The field integrates expected exposure, not
+individual molecular trajectories. At pM concentrations the expected
+instantaneous count in a bouton can be far below one molecule.
+
+The spatial options start with 100 uM equivalents of finite immobilized
+protein thiols. At the default, 25% are at the mitochondrial boundary.
+At uniform concentration the initial integrated hazard matches the original
+thiol branch. Accessible sites are debited on binding and do not regenerate
+in this experiment. Lysine and aminochrome adduction remain separate.
+The surface and bulk capture counters are cumulative, not a second damage
+term. The aggregate damaged-protein pool can still undergo repair.
+Local NQO1 capacity in the inner 40 nm is scaled relative to the rest
+and then volume-normalized to preserve total Vmax. DAQ uses local frozen
+hazards; aminochrome sees the averaged enzyme coefficient and the remaining
+turnover and NADPH budgets. Substrate caps return unreacted DAQ to the
+field. GSH, free cysteine, NADPH, aminochrome, leukoaminochrome and the
+passive tracer fraction remain shared. No angular gradients, organelle
+motion or membrane transport of quinones are resolved.
+
+**Uniform source & finite traps** removes all spatial bias without changing
+the numerical method or site inventory. **Well mixed** restores the earlier
+analytic DAQ integration and a nondepleting protein hazard; differences from
+that option alone cannot be attributed to localization. The map before a
+run uses an independent 20 ms unit-flux challenge. After the run, the map
+shows the paired arm at the scrubbed time. A white ring marks the probe,
+the dashed line is the volume mean, and the shaded band spans 40 nm. DAQ
+values at the two faces are separate from shell-center values. CSV retains
+uM units; the display uses pM. A dash denotes an undefined ratio.
 
 ## Quanta, space and the voltage probe
 

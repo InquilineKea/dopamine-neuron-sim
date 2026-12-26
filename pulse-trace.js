@@ -154,6 +154,7 @@ function makePulseTrace(model, pathway, spines, data, field) {
 
   function sample(sim, t, reference, baseline) {
     const a = sim.pathway, x = a.x, site = state(sim), u = site.mol.local;
+    const m = a.domains;
     const node = sim.c.nodes[site.node];
     return { ms: t, SNc_mV: sim.snc.nodes[0].v, arrivals: sim.snc.arrivals - baseline.arrivals,
       TH_uM_s: sim.flux.th, BH4_uM: x.bh4, BH2_uM: x.bh2, LDOPA_uM: x.ldopa,
@@ -167,6 +168,8 @@ function makePulseTrace(model, pathway, spines, data, field) {
       tagged_DA_nM: 1000 * (a.field?.localLabel ?? a.tag.eda / pathway.profiles[a.options.profile].volume),
       DOPAL_uM: x.dopal, DOPAC_uM: x.dopac, MT3_uM: x.mt3, HVA_uM: x.hva,
       DAQ_uM: x.daq, aminochrome_uM: x.aminochrome, leuco_uM: x.leuco,
+      ...(m ? { mito_DAQ_uM: m.surface, rim_DAQ_uM: m.rim, mito_thiol_adduct_uM: m.surfaceAdduct,
+        bulk_thiol_adduct_uM: m.bulkAdduct, near_NQO1_DAQ_uM: m.nearReduction } : {}),
       NQO1_reduced_uM: a.reduced, GSH_uM: a.gsh, NADPH_fraction: a.nadph, peroxide_uM: a.peroxide,
       GSSG_uM: a.gssg, cysteine_uM: a.freeCys, GSH_synthesis_uM: a.newGsh, GSH_basal_loss_uM: a.basalLoss,
       GSH_ATP_demand_uM: 2 * a.newGsh, semiquinone_turns_uM: a.cycle, GR_NADPH_uM: a.gr,
@@ -199,6 +202,7 @@ function makePulseTrace(model, pathway, spines, data, field) {
     const probeAt = Math.max(trainAt + 1600, cueAt + 1200), end = probeAt + 50;
     const result = { config, probeAt, trainAt, cueAt, parameters: p, chemistry: a.options,
       id: state(initial).id, node: state(initial).node, start: source.time, arms: [] };
+    if (a.domains) result.profiles = [];
     // Prescribed firing only during the explicitly separate terminal pre-run.
     for (let i = 0; i < 200 * config.condition; i++) {
       pathway.advance(a, p, 4, nqoCapacity(a, p), 0.005, false);
@@ -264,6 +268,7 @@ function makePulseTrace(model, pathway, spines, data, field) {
         if (lattice || (t + 1) % 5 === 0 || t + 1 === probeAt || reference) {
           const point = sample(sim, t + 1, reference, baseline);
           rows.push(point);
+          if (i === 3 && result.profiles) result.profiles.push(sim.pathway.domains.q.slice());
           if (i === 3 && result.slices) result.slices.push(field.slice(lattice));
           if (reference) {
             arm.soma = Math.max(arm.soma, point.probe_soma_mV);
@@ -312,9 +317,15 @@ function makePulseTrace(model, pathway, spines, data, field) {
       for (const arm of result.arms) for (const e of arm.events)
         rows.push([arm.name, e.ms, e.probability, e.quantum, e.sites.length, e.sites.map(j => sites[j]).join(";")]);
     }
+    if (result.profiles) {
+      const n = result.chemistry.shells;
+      rows.push([], ["paired_ms", ...Array.from({ length: n }, (_, i) =>
+        `DAQ_uM_${+((i + 0.5) * 200 / n).toFixed(3)}nm_from_mito`)]);
+      result.profiles.forEach((q, i) => rows.push([result.arms[3].rows[i].ms, ...q]));
+    }
     return rows.map(row => row.join(",")).join("\r\n");
   }
-  return { geometry, start, tick, signaling, fixedProbe, recovery, run, csv };
+  return { geometry, start, tick, signaling, fixedProbe, recovery, run, csv, nqoCapacity };
 }
 
 const PulseTrace = typeof module === "undefined" ?

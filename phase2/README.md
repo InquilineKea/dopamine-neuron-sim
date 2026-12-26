@@ -1,4 +1,89 @@
-# Phase 2: persistent capture, redox turnover and tonic input
+# Phase 2: intracellular oxidative microdomains
+
+**The source location changed surface binding. Lower NQO1 activity did
+not produce delayed twofold divergence. Keep the full sweep on hold.**
+The new [raw runs](domains/) are independent of the earlier
+[well-mixed gates](calibrated/pilot.json). No optimizer or rate fitting.
+
+The [radial solver](../oxidative-domains.js) resolves DAQ diffusion
+between the surface of a 150 nm radius mitochondrion and the 350 nm
+terminal radius, using the existing 0.126 um^3 effective cytosolic
+volume. It does not replace the 3D extracellular field. Each of the
+eight modeled terminals has its own field, protein sites, NADPH and
+thiol ledgers. See [assumptions and biological sources](../sources/pathway.md#intracellular-oxidative-microdomains).
+
+### Source and enzyme location
+
+Regime 7, 4 h, WT scale, DAT 1x, background 10.2 nM, 20 ms steps.
+Mean cumulative amounts in uM equivalents per terminal. The exposure
+ratio is integrated surface DAQ divided by integrated volume-mean DAQ
+across all eight terminals. Surface binding is a subset of total quinone
+adducts; it is not an extra damage cost.
+
+| Distribution | Surface / mean DAQ | Surface thiol binding | All quinone adducts | NQO1 DAQ reduction |
+|---|---:|---:|---:|---:|
+| [60% mitochondrial source](domains/surface-7.ndjson) | 1.789 | 1.52859 | 4.18671 | 0.001622 |
+| [60% plasma membrane source](domains/rim-7.ndjson) | 0.847 | 0.74248 | 3.42651 | 0.001637 |
+| [Uniform source, sites and enzyme](domains/uniform-7.ndjson) | 1.000 | 0 | 3.55344 | 0.001635 |
+| [Mitochondrial source, 8:1 near/bulk NQO1](domains/enriched-7.ndjson) | 1.789 | 1.52858 | 4.18669 | 0.001938 |
+
+The first two arms move the source while keeping 25% of a fixed 100 uM
+site inventory on the mitochondrial surface. This changes surface binding
+by 2.06x and total quinone adducts by 22.2%. The uniform arm instead
+places **all** sites in the bulk, so zero surface binding there is by
+construction. The 8:1 arm redistributes a fixed enzyme capacity: the
+inner 40 nm accounts for 55.2% rather than 13.3% of NQO1 DAQ reduction.
+Total DAQ reduction by this enzyme rises 19.5% but is small in absolute
+terms. This calculation neither identifies an in vivo oxidation source
+nor assigns a special ATP penalty to mitochondrial binding.
+
+### Low activity versus WT
+
+Same mitochondrial source, 20 shells, 60% inner and 40% uniform, 4 h.
+The 5% arm is an assumed residual capacity, not a genotype measurement.
+
+| Regime | WT quinone | 5% quinone | Low/WT | 5% final GSH (uM) |
+|---|---:|---:|---:|---:|
+| [1 healthy](domains/surface-1.ndjson) | 1.699507 | 1.699527 | 1.000012 | 1975.93 |
+| [2 thiol limited](domains/surface-2.ndjson) | 2.386635 | 2.386682 | 1.000020 | 982.01 |
+| [7 high duty](domains/surface-7.ndjson) | 4.186715 | 4.186781 | 1.000016 | 1357.52 |
+
+No recorded twofold crossing or 50% GSH depletion in any pair. In
+[the 10 ms repeat](domains/refined-7.ndjson), WT damage changed by 0.43%,
+much larger than the difference between enzyme arms. These tiny simulated
+ratios should not be interpreted as precise risk estimates. The four-hour
+runs still use a reduced extracellular return kernel, not four hours of
+continuously resolved extracellular diffusion. Peak and saturation fields
+on the parent record use the terminal mean; `domains.localPeak` is the
+maximum sampled face concentration. `Da` still uses the effective DAQ
+reduction coefficient, not total DAQ clearance.
+
+### Checks and reproduction
+
+[Direct 1.6 s checks](domains/direct.ndjson) use the extracellular PDE
+and one-ms terminal steps. Refining 20 to 80 shells changed terminal 6
+quinone adducts by <0.05%. Maximum absolute carbon error was <2.5e-10
+molecules. For the long runs absolute carbon errors were <9.7e-7 molecules
+(relative <4.6e-15), **not** under 1e-9 molecules. The largest of the
+site, field-inventory and per-step flux residuals was <5e-12 uM.
+Independent tests include an analytic spherical source/sink solution,
+closed-pulse conservation, limiting donor supply, uniform mixing,
+and coupling through DAT. `domains.test.cjs` checks the numerical
+contracts; these are not experimental validations.
+
+Commands print NDJSON. Each four-hour command prints WT then 5%.
+
+```bash
+node --permission --allow-fs-read=. --test --experimental-test-isolation=none phase2/domains.test.cjs
+node --permission --allow-fs-read=. phase2/microdomains.cjs direct
+for r in 1 2 7; do node --permission --allow-fs-read=. phase2/microdomains.cjs "$r" surface; done
+for m in rim uniform enriched; do node --permission --allow-fs-read=. phase2/microdomains.cjs 7 "$m"; done
+node --permission --allow-fs-read=. phase2/microdomains.cjs 7 surface 10
+```
+
+---
+
+# Earlier well-mixed pilot: persistent capture, redox turnover and tonic input
 
 **Decision: keep the sweep on hold.** [Current gates](calibrated/pilot.json)
 use only the new `calibrated/` spatial and stress runs. The separately

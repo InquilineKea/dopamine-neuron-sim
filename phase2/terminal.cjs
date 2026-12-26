@@ -18,7 +18,7 @@ const regimes = {
   7: { thiol: 0.7, vmat: 0.8, iron: 2, high: true }
 };
 const base = { ...kinetics.defaults, vmat: 1, aldh: 1, iron: 1, thiol: 1, ppp: 1, high: false,
-  holo: 1, wt: 1, th: 1, damage: true, dq: 206, leakH: 7.5, oxidation: 0.001 };
+  holo: 1, wt: 1, th: 1, damage: true, leakH: 7.5, oxidation: 0.001 };
 
 function config(regime, modifiers = {}) {
   if (!regimes[regime]) throw RangeError("Unknown stress regime");
@@ -137,6 +137,7 @@ function audit(a) {
   return {
     carbon:(carbon(a)-a.initial-a.produced)*units+a.sent-a.received,
     ...kinetics.balance(a),
+    ...kinetics.fieldBalance(a,a.daq),
     cofactor:a.nadph+a.nadp-100,
     reducing:a.nadph-100-a.replenished+a.gr+a.nqo+a.cycle/2,
     atp:a.atp-2500-a.generated+a.spent,

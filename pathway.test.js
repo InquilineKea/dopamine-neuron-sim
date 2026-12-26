@@ -126,7 +126,7 @@ test("tonic supply and loss balance outside the projection and preserve tracer i
 test("matched probe displacement acts through local signaling, AMPA and voltage, not through different release", () => {
   const source = M.create(M.defaults("D1", "circuit"));
   const job = T.run(source, 400, { dataset: "h01", row: 225,
-    chemistry: { profile: "striatal", competition: "qc", tonicNM: 10.2, holo: 0.05 },
+    chemistry: { profile: "striatal", competition: "qc", tonicNM: 10.2, holo: 0.05, microdomains: true },
     release: { sites: 1, distance: 0, probability: 1, seed: 42 } });
   let step;
   do { step = job.next(); } while (!step.done);
@@ -138,6 +138,10 @@ test("matched probe displacement acts through local signaling, AMPA and voltage,
   assert.deepEqual(cue.events, paired.events);
   assert.deepEqual(paired.events, far.events);
   assert.equal(r.slices.length, paired.rows.length);
+  assert.equal(r.profiles.length, paired.rows.length);
+  assert.ok(r.profiles.every(q => q.length === 20 && q.every(x => x >= 0 && Number.isFinite(x))));
+  assert.ok(paired.before.mito_DAQ_uM > paired.before.rim_DAQ_uM);
+  near(paired.before.mito_thiol_adduct_uM, far.before.mito_thiol_adduct_uM);
   assert.equal(paired.before.mean_DA_nM, far.before.mean_DA_nM);
   assert.ok(paired.before.tagged_release_uM > 0 && paired.peakDA > far.peakDA);
   assert.ok(Math.abs(paired.before.Ser845 - far.before.Ser845) > 1e-8);
@@ -154,5 +158,6 @@ test("matched probe displacement acts through local signaling, AMPA and voltage,
   }
   assert.ok(paired.thirty.scaffold > 0 && paired.thirty.ampa > cue.thirty.ampa);
   const csv = T.csv(r);
+  assert.ok(csv.includes("DAQ_uM_5nm_from_mito") && csv.includes("DAQ_uM_195nm_from_mito"));
   assert.ok(csv.includes("voxel_indices_xyz_flat") && csv.includes(data.lean) && !csv.includes("NaN"));
 });

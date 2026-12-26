@@ -70,6 +70,7 @@ function expose(p,dat,seconds,dtMs,kernel) {
     assert(Math.abs(check.thiol)/Math.max(1,a.startGsh)<1e-9 && Math.abs(check.cofactor)<1e-7);
     assert(Math.abs(check.cysteine)/Math.max(1,a.startCys)<1e-9);
     assert(Math.abs(check.reducing)/Math.max(1,a.replenished)<1e-9);
+    if(a.domains) assert(Math.max(Math.abs(check.proteinSites),Math.abs(check.intracellular),check.localFlux)<1e-9);
   }
   const minGsh=Math.min(...cells.map(a=>a.gsh));
   return {cells,records,summary:{

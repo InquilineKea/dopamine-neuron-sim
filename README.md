@@ -16,6 +16,16 @@ inspect phosphorylation, then select the voltage difference at the test
 pulse. CSV includes the input parameters, seed, trial traces, residuals
 and arrival ledger. A seed is one realization, not a population result.
 
+**Inside the terminal** defaults to a radial dopamine quinone (DAQ) model
+around one hypothetical mitochondrion. Move the source toward the cell
+membrane, run the same seed, then repeat with **Uniform source & finite
+traps**. The separate **Well mixed** option restores the original
+nondepleting protein hazard. The preview is an imposed unit source, not
+the trial. After a run, scrub the paired trace and probe 0-200 nm from
+the mitochondrial surface. CSV includes the paired shell profiles and
+per-arm membrane, thiol and enzyme readouts. See [Phase 2](phase2/README.md)
+for the matched spatial and four-hour pilots.
+
 See [rates, data and scope](sources/pathway.md). The versioned terminal and
 field can also be used independently in Node. The numeric extract is checked
 in for offline use; `node sources/prepare-pathway.cjs` reads two pinned
