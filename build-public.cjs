@@ -13,7 +13,9 @@ const styles = ["style", "atlas", "feedback", "cell", "reconstruction", "trials"
 const scripts = [
   "channels", "nigra", "spine-dynamics", "anatomy", "homeostasis", "systems", "cable", "model",
   "release-field", "oxidative-domains", "redox-kinetics", "dopamine-pathway", "pulse-trace", "pulse-panel",
-  "terminal-defense", "bouton", "striatal-field", "burst-protocol", "spine-assay", "defense-assay", "defense-panel",
+  "terminal-defense", "bouton", "striatal-field", "burst-protocol", "spine-assay", "defense-assay",
+  "molecular-noise", "terminal-population", "population-panel", "noise-panel", "vesicle-assay", "storage-panel",
+  "vesicle-lumen", "lumen-panel", "pore-mobilization", "pore-panel", "waveform-assay", "waveform-panel", "defense-panel",
   "cell-map", "reconstruction", "neuron", "terminal", "sources/backbones", "sources/feedback-structures",
   "molecules", "feedback", "tissue", "instruments", "trials", "molecular-batch", "spine-gpu",
   "compute-workers", "acceleration", "performance-panel", "trial-panel", "circuit-panel", "app"
@@ -101,6 +103,15 @@ function build() {
 
 Explore how a substantia nigra pars compacta (SNc) neuron releases dopamine
 and how a striatal medium spiny neuron (MSN) responds through D1 or D2 signaling.
+
+**Written with AI assistance.** The code and this README were produced by an AI
+coding assistant on 2026-12-25: 8,133 lines across 44 files arrived in the first
+commit at 17:04 local time, with two further commits at 17:29 and 18:38. The
+commit history is all under one human name and does not distinguish any
+hand-written part, so take the whole of it as assisted work unless you know
+otherwise. The human contribution was the specification and the direction. No
+result here has been independently checked; \`sources/pathway.md\` records which
+values are measured, calculated or assumed.
 Press **+300 pA** to stimulate the SNc
 neuron and switch between Spikes and DA. Try Pair + compare to observe changes in
 the selected spine. No installation or uploads are needed.
@@ -116,6 +127,31 @@ In [Terminal defenses](https://inquilinekea.github.io/${project}/#defense),
 compare GR location, mitochondrial repair and two MAO assumptions. Run a
 short pair first or compare all 54 matched scenarios. Results are calculated
 locally; the four-hour condition is computationally intensive.
+
+[Molecular noise](https://inquilinekea.github.io/${project}/#noise) simulates
+individual reactions in matched terminals at three active NQO1 fractions.
+Inspect the adduct distribution and replay integer matrix counts. The
+five-minute preview runs locally. Large ensembles can take several minutes.
+
+[Profiles](https://inquilinekea.github.io/${project}/#profiles) compares
+two independent histories of each terminal, with and without damage
+feedback. Test independent traits or deliberately align unfavorable ranks.
+
+[Vesicle storage](https://inquilinekea.github.io/${project}/#containment)
+separates VMAT2, DA leakage, proton permeability, pump capacity, coupling
+and renewal. Compare starting content with a common-start refill ceiling.
+
+[Individual vesicles](https://inquilinekea.github.io/${project}/#lumens)
+compares binding and osmotic expansion with brief pores or complete fusion.
+Inspect free versus bound dopamine, pH, voltage and each vesicle's history.
+
+[Fusion pores](https://inquilinekea.github.io/${project}/#pores) tests
+whether changes in pH and ions can mobilize bound dopamine. Compare
+individual flickers, calcium-dependent dilation and competing buffers.
+
+[Pulse timing](https://inquilinekea.github.io/${project}/#waveforms)
+compares sharp and broad release at the same dopamine dose. Follow
+diffusion, saturable uptake, D1-D5 occupancy and tagged-spine AMPA retention.
 
 This public edition uses procedurally generated neurons and spine positions, not
 specimen reconstructions. The SNc inward pacemaker drive defaults to 0.6x for

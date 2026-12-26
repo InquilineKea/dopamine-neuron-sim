@@ -6,6 +6,111 @@ dendrite, follow the voltage to the soma, or compare a molecular intervention
 against a matched control. In **SNc -> MSN** a second reconstructed neuron
 drives the dopamine terminal with propagated spikes.
 
+## Equal-dose pulse timing
+
+Open **Terminal defenses -> Timing**, **VMAT2 -> Pulse timing**, or
+`index.html#waveforms`. Choose **Run pair** to compare a 0.6 ms switching
+pore with a 2.6 ms fixed-affinity pore. The assay resolves their different
+release waveforms but gives both exactly the same DA dose. Inspect the
+first 6 ms near the source, then compare receptor occupancy, target cAMP,
+PKA, DARPP-32 and persistent AMPA retention. Switch from opening onset to
+mean release time to isolate pulse shape from a change in average arrival.
+
+The conditioned option regenerates 160 events per arm from the preceding
+640 s experiment. Fresh mode is a faster initial-state control. **Pair
+CSV** exports both summaries; **Trace CSV** exports paired field, binding
+and target signaling traces. The live circuit is not advanced.
+See [results](phase2/README.md#equal-dose-pulse-timing) and
+[methods](sources/pathway.md#equal-dose-pulse-timing).
+
+## Stimulus-dependent dopamine release
+
+Open **Terminal defenses -> Pores**, **VMAT2 -> Fusion pores**, or
+`index.html#pores`. The preview resolves binding and escape within a
+single opening or a series of flickers. Compare fixed affinity against
+a hypothetical pH and ion switch, reverse the pH dependence, change
+buffer type, or isolate flickering from calcium-dependent dilation.
+Choose **Match output by duration** and 10 m 40 s to compare the default
+0.6 ms switch to longer fixed-affinity pores. Check the actual mismatch:
+the nearest tested output is not necessarily a good match.
+
+Select a completed condition, then an opening, to replay the pore waveform,
+individual bound pools and retained cargo. Export the summaries, all 160
+events in the final window of an arm, or the selected substep trace. See
+the [experiment report](phase2/README.md#stimulus-dependent-mobilization)
+and [assumptions](sources/pathway.md#stimulus-dependent-mobilization).
+
+## Individual vesicles
+
+Open **Terminal defenses -> Vesicles**, **VMAT2 -> Individual vesicles**
+or `index.html#lumens`. The instant preview holds total dopamine fixed
+and compares no buffering, binding alone, expansion alone and both.
+Try changing binding capacity or pore duration. **Run four** follows
+96 individual vesicles through the same high-duty stimulus in all four
+conditions. **Both protocols** adds complete-emptying controls.
+
+Select a condition, bouton and vesicle slot. Scrub through free and bound
+DA, volume, pH, voltage, leakage, age or VMAT2 count. The event ledger
+distinguishes release from retirement. CSV exports include the finished
+conditions and, separately, the selected condition's snapshots and
+events. The worker leaves the live circuit paused. See the
+[results](phase2/README.md#individual-vesicles) and
+[equations and sources](sources/pathway.md#individual-vesicles).
+
+## Vesicle containment
+
+Open **VMAT2 -> Vesicle storage sweep**, **Terminal defenses -> Storage**
+or `index.html#containment`. The six-point preview runs offline; select
+16 points for the full grid. Compare starting with more dopamine against
+raising the refill ceiling from a common starting inventory. The x-axis
+shows the concentration the vesicles actually attained, not the setting.
+Choose a point, table row or dropdown entry to inspect leakage, ATP use,
+damage and target-specific AMPA retention. The gold points fall within
+1% of the best tested value; the band is descriptive, not a confidence
+interval. Switching the metric needs no rerun.
+
+Change one control and rerun with the same exposure and protocol to
+overlay the previous sweep. CSV includes all completed settings, even
+after Stop. This is an isolated high-duty experiment, not a change to
+live VMAT2 controls or the previous profile results. See the
+[comparison and reproducible runs](phase2/README.md#vesicle-containment)
+and [mechanisms and assumptions](sources/pathway.md#vesicle-containment).
+
+## Persistent terminal profiles
+
+Open **SNc -> MSN -> Terminal defenses -> Profiles** (`index.html#profiles`).
+The short preview uses eight terminals. Each point pairs two independent
+molecular histories of the same profile. Choose a point or profile number,
+then compare feedback on/off and the WT, partial and severe NQO1 scenarios.
+Use **Highest mean burden** to inspect a tail case. The history plot pairs
+both repeats, with solid lines for feedback and dashed lines for its control.
+
+Try **Identical terminals**, **Independent traits** and **Aligned vulnerability**
+with the same seed, profile count and exposure. Alternatively, hold a trait
+family at reference. The main CSV includes all 12 runs for each complete
+profile; History CSV exports the four displayed time series. Indexes in
+the files start at zero. Long experiments are CPU intensive; the
+[research runner and results](phase2/README.md#persistent-terminal-profiles)
+include a multicore alternative. See [assumptions](sources/pathway.md#persistent-terminal-profiles).
+
+## Molecular noise
+
+Open **SNc -> MSN -> Terminal defenses -> Molecular noise**, or start
+at `index.html#noise`. A short offline preview runs 64 matched terminals
+at each of three NQO1 activities. **Find NQO1 turn** jumps to a reduction
+event when one exists. Switch activities without changing the terminal
+or time window. Compare the highest adduct burden with a typical terminal,
+or switch between oxidized GSSG and reduced GSH on the same trajectory.
+
+The ensemble CSV has one row per trajectory, with zero-based `trial`
+(terminal #1 is trial 0). **Trace CSV** exports changes in the selected
+30-second window with exact event times and endpoint states. Closing the
+dialog interrupts the worker; finished triplets remain exportable. The
+experiment uses its own settings, a fixed continuous WT environment and
+one isolated stochastic compartment model, not the live cell. See the
+[four-hour comparisons](phase2/README.md#molecular-noise) and
+[method and limitations](sources/pathway.md#molecular-noise).
+
 ## Terminal defenses
 
 Open **SNc -> MSN -> Terminal defenses** (`#defense`), also available

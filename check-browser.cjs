@@ -9,6 +9,377 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const dir = path.resolve(process.env.TEMP, process.env.STRIATUM_QA_PROFILE || "striatum-traces-qa");
 const app = pathToFileURL(path.resolve(__dirname, process.env.STRIATUM_QA_BUILD || ".", "index.html")).href;
 
+async function waveformCheck(run,size,shot) {
+  const result=await run(`(async()=>{
+    if(!$("defensePanel").open) $("openWave").click();
+    if($("waveLab").hidden) $("waveTab").click();
+    const before=JSON.stringify(sim);
+    $("runWave").click();
+    const locked=$("poreTab").disabled && $("waveFields").disabled;
+    const until=performance.now()+180000;
+    while(!$("waveProgress").hidden && performance.now()<until) await new Promise(ok=>setTimeout(ok,120));
+    if($("waveResults").hidden) throw Error($("waveStatus").textContent);
+    $("waveDistance").value="off8"; $("waveReceptor").value="D2";
+    $("waveMetric").value="binding"; $("waveMetric").dispatchEvent(new Event("change",{bubbles:true}));
+    const d2=$("waveRows").textContent.includes("D2") && $("waveSpan").value==="350";
+    const saved=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
+    let blob;
+    try {
+      URL.createObjectURL=b=>{blob=b;return "blob:qa"};
+      HTMLAnchorElement.prototype.click=()=>{};
+      const csv=async id=>{
+        $(id).click();
+        const [keys,...rows]=(await blob.text()).split("\\r\\n").map(x=>x.split(","));
+        if(rows.some(x=>x.length!==keys.length)) throw Error("Ragged waveform export");
+        return rows.map(r=>Object.fromEntries(keys.map((k,i)=>[k,r[i]])));
+      };
+      const rows=await csv("saveWave"),trace=await csv("saveWaveTrace");
+      return {locked,d2,unchanged:before===JSON.stringify(sim) && !running,
+        complete:rows.length===2 && rows.every(r=>+r.injected===1450 && +r.error<1e-7 &&
+          +r.target_D2_camp<0 && +r.target_D1_camp>0 && +r.s30>0),
+        trace:rows.every(r=>{
+          const a=trace.filter(t=>t.shape===r.shape);
+          return +a.at(-1).injected===1450 && a.filter(x=>x.pka!=="").length===1600 &&
+            Math.abs(Math.max(...a.map(x=>+x.target))-r.target_peak)<1e-8;
+        }),curves:all("#wavePlot polyline").length,spines:$("waveSpines").rows.length};
+    } finally { URL.createObjectURL=saved; HTMLAnchorElement.prototype.click=click; }
+  })()`);
+  assert.ok(result.locked && result.d2 && result.unchanged && result.complete && result.trace,JSON.stringify(result));
+  assert.equal(result.curves,2); assert.equal(result.spines,5);
+  await run(`$("waveDistance").value="target"; $("waveReceptor").value="D1"; $("waveMetric").value="da";
+    $("waveSpan").value=6; $("waveDistance").dispatchEvent(new Event("change",{bubbles:true}))`);
+  for(const width of [320,375,555,635,640,841,975,1061,1440]) {
+    await size(width,880);
+    const issues=await run(`(()=>[...all("#defensePanel .modal-head,#defensePanel .group,#waveLab,#waveFields,#waveView,#waveTools,#waveScope,#waveResults")]
+      .filter(e=>e.clientWidth && e.scrollWidth>e.clientWidth+2).map(e=>[e.id||e.className,e.scrollWidth-e.clientWidth]))()`);
+    assert.deepEqual(issues,[],`Timing at ${width}px: ${JSON.stringify(issues)}`);
+    if(width===375 || width===1440) {
+      await run(`$("waveView").scrollIntoView({block:"start"})`);
+      await shot(`timing-${width}`);
+    }
+  }
+  assert(await run(`(()=>{
+    $("wave-delay").value=-100; $("waveFields").oninput(); $("runWave").click(); $("runWave").click();
+    return $("waveProgress").hidden && !$("poreTab").disabled && !$("waveFields").disabled && !$("saveWave").disabled;
+  })()`));
+  console.log("Timing: matched dose, D1-D5 traces, AMPA contrast, both CSVs, cancellation and layouts passed");
+}
+
+async function poreCheck(run,size,shot) {
+  const data=await run(`(async()=>{
+    if(!$("defensePanel").open) $("openPores").click();
+    if($("poreLab").hidden) $("poreTab").click();
+    const state=JSON.stringify(sim);
+    $("poreDesign").value="geometry"; $("poreFields").oninput();
+    if($("porePick").length!==8) throw Error("Pore geometry preview");
+    $("poreDesign").value="buffers"; $("poreFields").oninput();
+    if(!$("poreBuffer").disabled || $("porePick").length!==8) throw Error("Pore buffer preview");
+    $("poreDesign").value="chemistry"; $("poreFields").oninput();
+    $("runPores").click();
+    const blocked=$("lumenTab").disabled && $("poreFields").disabled;
+    const until=performance.now()+120000;
+    while(!$("poreProgress").hidden && performance.now()<until) await new Promise(ok=>setTimeout(ok,100));
+    if($("poreRows").rows.length!==6) throw Error($("poreStatus").textContent);
+    $("poreRows").rows[3].click();
+    $("poreMetric").value="bound"; $("poreMetric").onchange();
+    $("poreEvent").value="42"; $("poreEvent").onchange();
+    $("poreTime").value=60; $("poreTime").oninput();
+    const saved=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
+    let blob;
+    try {
+      URL.createObjectURL=b=>{blob=b;return "blob:qa"};
+      HTMLAnchorElement.prototype.click=()=>{};
+      const csv=async id=>{
+        $(id).click();
+        const [keys,...rows]=(await blob.text()).split("\\r\\n").map(x=>x.split(","));
+        return rows.map(r=>Object.fromEntries(keys.map((k,i)=>[k,r[i]])));
+      };
+      const summaries=await csv("savePores"),events=await csv("savePoreEvents"),trace=await csv("savePoreTrace");
+      return {blocked,unchanged:state===JSON.stringify(sim) && !running,
+        lines:all("#porePlot polyline").length,parts:$("poreParts").rows.length,
+        totals:summaries.length,count:events.length,condition:summaries[3].condition,
+        match:Math.abs(+trace.at(-1).outDA-events[42].outDA)<1e-7 &&
+          Math.abs(events.reduce((n,e)=>n+ +e.outDA,0)-summaries[3].windowDA)<1e-6,
+        valid:trace.some(s=>s.phase==="gap") && trace.every(s=>Math.abs(+s.freeDA+ +s.ATPbound+
+          +s.polyPbound+ +s.proteinBound+ +s.outDA-s.totalDA)<1e-7) &&
+          summaries.every(r=>+r.maxResidual<1e-8 && +r.probeError<1e-8),
+        slider:$("poreTimeLabel").textContent};
+    } finally { URL.createObjectURL=saved; HTMLAnchorElement.prototype.click=click; }
+  })()`);
+  assert.ok(data.blocked && data.unchanged && data.valid && data.match,JSON.stringify(data));
+  assert.equal(data.lines,3); assert.equal(data.parts,3); assert.equal(data.totals,6);
+  assert.equal(data.count,160); assert.equal(data.condition,"Switch"); assert.match(data.slider,/gap/);
+  await shot("pores");
+  for(const width of [320,375,555,560,680,841,975,986,1440]) {
+    await size(width,870);
+    const issues=await run(`(()=>[...all("#defensePanel .modal-head,#defensePanel .group,#poreLab,#poreFields,#poreView,#poreSelectors,#poreScope,#poreStats,#poreResults")]
+      .filter(e=>e.clientWidth && e.scrollWidth>e.clientWidth+2).map(e=>[e.id||e.className,e.scrollWidth-e.clientWidth]))()`);
+    assert.deepEqual(issues,[],`Pores at ${width}px: ${JSON.stringify(issues)}`);
+    if(width===375 || width===1440) {
+      await run(`$("poreMetric").value="rateDAperMs";$("poreMetric").onchange();$("poreView").scrollIntoView({block:"start"})`);
+      await shot(`pores-${width}`);
+    }
+  }
+  assert(await run(`(async()=>{
+    $("poreDesign").value="output"; $("poreFields").oninput(); $("runPores").click();
+    const until=performance.now()+120000;
+    while(!$("poreProgress").hidden && performance.now()<until) await new Promise(ok=>setTimeout(ok,100));
+    if($("poreMatch").hidden || $("poreRows").rows.length!==7 || +$("porePick").value===0)
+      throw Error($("poreStatus").textContent);
+    $("resetPores").click(); $("runPores").click(); $("runPores").click();
+    return $("poreProgress").hidden && !$("lumenTab").disabled && !$("poreFields").disabled && $("savePores").disabled;
+  })()`));
+  console.log("Pores: chemistry and output matching, 160-event ledger, waveform CSV, replay, controls, cancellation and layouts passed");
+}
+
+async function lumenCheck(run,size,shot) {
+  const result=await run(`(async()=>{
+    if(!$("defensePanel").open) $("openLumens").click();
+    if($("lumenLab").hidden) $("lumenTab").click();
+    const before=JSON.stringify(sim);
+    $("lumenFusion").value="pair"; $("lumenFields").oninput();
+    $("runLumen").click();
+    const blocked=$("storageTab").disabled && $("noiseTab").disabled;
+    const until=performance.now()+160000;
+    while(!$("lumenProgress").hidden && performance.now()<until) await new Promise(ok=>setTimeout(ok,150));
+    if($("lumenRows").rows.length!==8) throw Error($("lumenStatus").textContent);
+    $("lumenRows").rows[3].click(); $("lumenMost").click();
+    $("lumenMetric").value="pH"; $("lumenMetric").onchange();
+    $("lumenTime").value="32"; $("lumenTime").oninput();
+    const saved=URL.createObjectURL, click=HTMLAnchorElement.prototype.click;
+    let blob;
+    try {
+      URL.createObjectURL=b=>{blob=b;return "blob:qa"};
+      HTMLAnchorElement.prototype.click=()=>{};
+      const csv=async id=>{ $(id).click(); return (await blob.text()).split("\\r\\n").map(x=>x.split(",")); };
+      const [keys,...summary]=await csv("saveLumen");
+      const [ek,...events]=await csv("saveLumenEvents");
+      const [hk,...history]=await csv("saveLumenHistory");
+      const condition=summary[+$("lumenPick").value];
+      return {blocked,unchanged:before===JSON.stringify(sim) && !running,summary,keys,
+        current:condition[keys.indexOf("arm")],samples:history.length,count:events.length,
+        at:$("lumenAt").textContent,paths:all("#lumenPlot polyline").length,
+        slots:new Set(history.map(h=>h[hk.indexOf("bouton")]+"/"+h[hk.indexOf("slot")])).size,
+        valid:history.every(h=>h.length===hk.length && Math.abs(+h[hk.indexOf("totalDA")]-h[hk.indexOf("boundDA")]-h[hk.indexOf("freeDA")])<1e-8)
+          && events.every(e=>e.length===ek.length && +e[ek.indexOf("retainedDA")]>0),
+        released:events.reduce((n,e)=>n+ +e[ek.indexOf("outDA")],0)};
+    } finally { URL.createObjectURL=saved; HTMLAnchorElement.prototype.click=click; }
+  })()`);
+  assert.ok(result.blocked && result.unchanged && result.valid);
+  assert.equal(result.current,"Both");
+  assert.equal(result.samples,96*65); assert.equal(result.count,160);
+  assert.equal(result.slots,96); assert.equal(result.at,"32 s"); assert.equal(result.paths,1);
+  const rows=result.summary.map(r=>Object.fromEntries(result.keys.map((k,i)=>[k,r[i]])));
+  assert.equal(rows.length,8);
+  assert(Math.abs(result.released-rows[3].releasedDA)<1e-6);
+  assert(rows.every(r=>+r.maxResidual<1e-8 && +r.probeError<1e-8 && +r.attempts===160));
+  assert(+rows[0].startFreeMM>+rows[3].startFreeMM && +rows[7].firstPacketDA===8000);
+  await shot("lumens");
+  for(const width of [320,375,470,560,680,790,841,921,1440]) {
+    await size(width,840);
+    const issues=await run(`(()=>[...all("#defensePanel .modal-head,#defensePanel .group,#lumenLab,#lumenFields,#lumenView,#lumenOverview,#lumenPicks,#lumenPlot,#lumenResults")]
+      .filter(e=>e.clientWidth && e.scrollWidth>e.clientWidth+2).map(e=>[e.id||e.className,e.scrollWidth-e.clientWidth]))()`);
+    assert.deepEqual(issues,[],`Lumens at ${width}px: ${JSON.stringify(issues)}`);
+    if(width===375 || width===1440) {
+      await run(`$("lumenMetric").value="totalDA";$("lumenMetric").onchange();$("lumenPicks").scrollIntoView({block:"start"})`);
+      await shot(`lumen-trace-${width}`);
+    }
+  }
+  assert(await run(`(async()=>{
+    $("resetLumen").click(); $("runLumen").click();
+    const until=performance.now()+90000;
+    while(!$("lumenProgress").hidden && !$("lumenRows").rows.length && performance.now()<until)
+      await new Promise(ok=>setTimeout(ok,100));
+    $("runLumen").click();
+    return $("lumenProgress").hidden && !$("storageTab").disabled && !$("saveLumen").disabled &&
+      $("lumenRows").rows.length===1 && !$("lumenResults").hidden;
+  })()`));
+  console.log(`Lumens: 8 paired conditions, ${result.keys.length} summary fields, histories, events, pause, layouts and partial export passed`);
+}
+
+async function storageCheck(run,size,shot) {
+  const result=await run(`(async()=>{
+    if(!$("defensePanel").open) $("openStorage").click();
+    if($("storageLab").hidden) $("storageTab").click();
+    const before=JSON.stringify(sim);
+    const until=performance.now()+150000;
+    while(!$("storageProgress").hidden && performance.now()<until) await new Promise(ok=>setTimeout(ok,120));
+    if($("storageRows").rows.length!==6) throw Error($("storageStatus").textContent);
+    $("storageRows").rows[2].click();
+    const saved=URL.createObjectURL, click=HTMLAnchorElement.prototype.click;
+    let blob;
+    try {
+      URL.createObjectURL=b=>{blob=b;return "blob:qa"};
+      HTMLAnchorElement.prototype.click=()=>{};
+      $("saveStorage").click();
+      return {csv:await blob.text(),unchanged:before===JSON.stringify(sim),selected:$("storagePick").value,
+        dots:all("#storagePlot circle").length,peak:$("storagePeak").textContent};
+    } finally { URL.createObjectURL=saved; HTMLAnchorElement.prototype.click=click; }
+  })()`);
+  assert.ok(result.unchanged);
+  assert.equal(result.dots,6);
+  assert.equal(result.selected,"2");
+  assert.match(result.peak,/Best tested/);
+  assert.doesNotMatch(result.csv,/NaN|undefined|Infinity/);
+  const [fields,...data]=result.csv.split("\r\n").map(r=>r.split(","));
+  assert.equal(data.length,6);
+  for(const [i,values] of data.entries()) {
+    assert.equal(values.length,fields.length);
+    const row=Object.fromEntries(fields.map((k,j)=>[k,+values[j]]));
+    assert.equal(row.settingDA,1000+3000*i);
+    assert.equal(row.attempts,160);
+    assert(row.maxResidual<1e-9 && row.probeError<1e-8);
+    assert(Math.abs(row.s30WithRefill-4e7*row.contrast_ampa30/(row.windowATP+row.refillDebtATP))<1e-10);
+  }
+  await shot("storage");
+  for(const width of [320,375,450,680,790,841,921,1440]) {
+    await size(width,840);
+    const issues=await run(`(()=>[...all("#defensePanel .modal-head,#defensePanel .group,#storageLab,#storageView,#storageFields,#storageMetrics,#storagePlot")]
+      .filter(e=>e.clientWidth && e.scrollWidth>e.clientWidth+2).map(e=>[e.id||e.className,e.scrollWidth-e.clientWidth]))()`);
+    assert.deepEqual(issues,[],`Storage at ${width}px: ${JSON.stringify(issues)}`);
+    if(width===375) {
+      await run(`$("storageView").scrollIntoView({block:"start"})`);
+      await shot("storage-phone");
+    }
+  }
+  assert.ok(await run(`$("storageMetric").value="s30PerHit"; $("storageMetric").onchange();
+    $("storageMode").value="ceiling"; $("storageTime").value="14400"; $("storageFields").oninput();
+    $("runStorage").click(); const blocked=$("noiseTab").disabled && !$("storageProgress").hidden;
+    $("runStorage").click(); $("resetStorage").click();
+    blocked && $("storageProgress").hidden && !$("profileTab").disabled && !$("storageFields").disabled &&
+      $("storageMode").value==="prefill" && $("storageTime").value==="64"`));
+  console.log(`Storage: matched probes, ${fields.length} CSV fields, controls, layouts, cancellation and live state passed`);
+}
+
+async function profileCheck(run,size,shot) {
+  const result=await run(`(async()=>{
+    const before=JSON.stringify(sim);
+    if(!$("defensePanel").open) DefensePanel.open("profiles");
+    if($("profileLab").hidden) $("profileTab").click();
+    const until=performance.now()+90000;
+    while(!$("profileProgress").hidden && performance.now()<until) await new Promise(ok=>setTimeout(ok,100));
+    if($("profileResults").hidden) throw Error($("profileStatus").textContent);
+    $("profileWorst").click();
+    $("profileMetric").value="atp"; $("profileMetric").onchange();
+    const saved=URL.createObjectURL, click=HTMLAnchorElement.prototype.click;
+    let blob;
+    try {
+      URL.createObjectURL=b=>{blob=b;return "blob:qa"};
+      HTMLAnchorElement.prototype.click=()=>{};
+      $("saveProfiles").click();
+      const rows=await blob.text();
+      $("saveProfileTrace").click();
+      const trace=await blob.text();
+      return {rows,trace,profile:+$("profileInspect").value,unchanged:before===JSON.stringify(sim),
+        dots:all("#profilePlot circle").length,paths:all("#profileHistory polyline").length};
+    } finally { URL.createObjectURL=saved; HTMLAnchorElement.prototype.click=click; }
+  })()`);
+  const parse=csv=>{
+    assert.doesNotMatch(csv,/NaN|undefined|Infinity/);
+    const [keys,...data]=csv.split("\r\n").map(r=>r.split(","));
+    return data.map(row=>{
+      assert.equal(row.length,keys.length);
+      return Object.fromEntries(keys.map((key,i)=>[key,row[i]]));
+    });
+  };
+  const rows=parse(result.rows),trace=parse(result.trace);
+  assert.ok(result.unchanged);
+  assert.equal(result.dots,8); assert.equal(result.paths,4);
+  assert.equal(rows.length,96);
+  const selected=rows.filter(r=>+r.profile===result.profile);
+  assert.equal(new Set(selected.map(r=>r.vmat)).size,1);
+  assert.equal(new Set(selected.map(r=>[r.repeat,r.feedback,r.holo].join("/"))).size,12);
+  const burden=i=>rows.filter(r=>+r.profile===i && +r.feedback===1 && +r.holo===.05)
+    .reduce((sum,r)=>sum+ +r.quinone,0);
+  assert.equal(burden(result.profile),Math.max(...Array.from({length:8},(_,i)=>burden(i))));
+  assert.equal(trace.length,160);
+  for(const x of trace.filter(r=>+r.seconds===64)) {
+    const r=selected.find(y=>y.holo===x.holo && y.repeat===x.repeat && y.feedback===x.feedback);
+    assert.equal(x.hits,r.quinone); assert.equal(x.atp,r.finalATP);
+  }
+  await shot("profiles");
+  for(const width of [320,375,680,690,841,921,1440]) {
+    await size(width,840);
+    const issues=await run(`(()=>[...all("#defensePanel .modal-head,#defensePanel .group,#profileLab,#profileFields,#profileView,#profileOverview,#profilePicks,#profileTraits,#profileHistory")]
+      .filter(e=>e.clientWidth && e.scrollWidth>e.clientWidth+2).map(e=>[e.id||e.className,e.scrollWidth-e.clientWidth]))()`);
+    assert.deepEqual(issues,[],`Profiles at ${width}px: ${JSON.stringify(issues)}`);
+    if(width===375) {
+      await run(`$("profilePicks").scrollIntoView({block:"start"})`);
+      await shot("profiles-phone");
+    }
+  }
+  assert.ok(await run(`$("profileFeedback").value="0"; $("profileFeedback").onchange();
+    $("profileDesign").value="uniform"; $("profileFields").oninput();
+    $("runProfiles").click(); $("runProfiles").click();
+    $("profileProgress").hidden && $("profileHold").disabled && !$("noiseTab").disabled && !$("defenseTab").disabled`));
+  console.log("Profiles: 96 matched runs, two repeats, history and cohort CSV, layout and cancellation passed");
+}
+
+async function noiseCheck(run,size,shot) {
+  const result=await run(`(async()=>{
+    const snapshot=JSON.stringify(sim);
+    if(!$("defensePanel").open) DefensePanel.open(true);
+    if($("noiseLab").hidden) $("noiseTab").click();
+    async function ready() {
+      const until=performance.now()+45000;
+      while($("saveNoiseTrace").disabled && performance.now()<until) await new Promise(ok=>setTimeout(ok,70));
+      if($("saveNoiseTrace").disabled) throw Error($("noiseStatus").textContent);
+    }
+    await ready();
+    $("noiseTurn").click();
+    await ready();
+    if($("noiseMetric").value!=="nqo" || !$("noisePlot").querySelector("svg"))
+      throw Error("Missing NQO1 replay");
+    $("noiseMetric").value="ss";
+    $("noiseHolo").value=".05"; $("noiseExtreme").click();
+    $("noiseWindow").value=15; $("noiseWindow").oninput();
+    await ready();
+    const save=URL.createObjectURL, click=HTMLAnchorElement.prototype.click;
+    let blob;
+    try {
+      URL.createObjectURL=b=>{blob=b;return "blob:qa"};
+      HTMLAnchorElement.prototype.click=()=>{};
+      $("saveNoise").click();
+      const csv=await blob.text();
+      $("saveNoiseTrace").click();
+      const trace=await blob.text();
+      return {csv,trace,trial:+$("noiseTrial").value,unchanged:snapshot===JSON.stringify(sim)};
+    } finally {URL.createObjectURL=save;HTMLAnchorElement.prototype.click=click}
+  })()`);
+  function parse(csv) {
+    assert.doesNotMatch(csv,/NaN|undefined|Infinity/);
+    const [head,...data]=csv.split("\r\n").map(s=>s.split(","));
+    return data.map(r=>{
+      assert.equal(head.length,r.length);
+      return Object.fromEntries(head.map((key,i)=>[key,r[i]]));
+    });
+  }
+  const rows=parse(result.csv),trace=parse(result.trace);
+  assert.ok(result.unchanged);
+  assert.equal(rows.length,192);
+  const low=rows.filter(r=>+r.holo===.05);
+  assert.equal(low.length,64);
+  assert.equal(+low[result.trial].quinone,Math.max(...low.map(r=>+r.quinone)));
+  assert.equal(+trace[0].seconds,15);
+  assert.equal(+trace.at(-1).seconds,45);
+  assert(trace.every(x=>+x.trial===result.trial && +x.holo===.05 && +x.duration_s===300 &&
+    Number.isInteger(+x.ss) && Number.isInteger(+x.nqo)));
+  await shot("noise");
+  for(const width of [320,375,560,690,841,921,1440]) {
+    await size(width,840);
+    const issues=await run(`(()=>{const list=all("#defensePanel .modal-head,#noiseLab,#noiseView,#noiseFields,#noisePick,#noiseScrub,#noisePlot");
+      return [...list].filter(e=>e.scrollWidth>e.clientWidth+2).map(e=>[e.id||e.className,e.scrollWidth-e.clientWidth])})()`);
+    assert.deepEqual(issues,[],`Noise at ${width}px: ${JSON.stringify(issues)}`);
+    if(width===375) {
+      await run(`$("noiseDistribution").scrollIntoView({block:"start"})`);
+      await shot("noise-mobile");
+    }
+  }
+  assert.ok(await run(`$("runNoise").click(); $("runNoise").click(); $("defenseTab").click();
+    $("noiseProgress").hidden && $("noiseLab").hidden && !$("defenseLab").hidden && !$("noiseFields").disabled`));
+  console.log("Molecular noise: paired rows, replay, exports, paused state, layouts and cancellation passed");
+}
+
 async function defenseCheck(run,size,shot) {
   const status=await run(`(async()=>{
     if(!$("defensePanel").open) $("openDefense").click();
@@ -188,10 +559,16 @@ async function check() {
     await send("Log.enable");
     await size(1440, 920);
     errors.length = 0; // Ignore errors from the page that predates this test run.
-    if(process.argv.includes("--defenses")) {
+    if(["--defenses","--noise","--profiles","--storage","--lumens","--pores","--waveforms"].some(flag=>process.argv.includes(flag))) {
       await send("Page.reload",{ignoreCache:true});
       await wait(1500);
-      await defenseCheck(run,size,shot);
+      if(process.argv.includes("--waveforms")) await waveformCheck(run,size,shot);
+      if(process.argv.includes("--pores")) await poreCheck(run,size,shot);
+      if(process.argv.includes("--lumens")) await lumenCheck(run,size,shot);
+      if(process.argv.includes("--storage")) await storageCheck(run,size,shot);
+      if(process.argv.includes("--profiles")) await profileCheck(run,size,shot);
+      if(process.argv.includes("--noise")) await noiseCheck(run,size,shot);
+      if(process.argv.includes("--defenses")) await defenseCheck(run,size,shot);
       assert.deepEqual(errors,[]);
       return;
     }
