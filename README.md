@@ -1,17 +1,20 @@
-# Striatum: mouse MSN and layer III prefrontal cell lab
+# Dopamine Neuron Sim
 
-`sampledopamineneuron` is an offline simulator of dopamine signaling in a
-striatal medium spiny neuron or a prefrontal pyramidal cell. Stimulate a
+`dopamine-neuron-sim` models dopamine signaling in a mouse striatal medium
+spiny neuron (MSN) or a layer III prefrontal pyramidal cell. Stimulate a
 dendrite, follow the voltage to the soma, or compare a molecular intervention
 against a matched control. In **SNc -> MSN** a second reconstructed neuron
 drives the dopamine terminal with propagated spikes.
+
+[Launch the live demo](https://inquilinekea.github.io/snc-msn-dopamine-simulator/)
+to explore the circuit with generated neuron shapes. Use this repository
+for the reconstructed cells, research experiments and archived results.
 
 ## Research workflow
 
 Open `index.html` locally for the simulator. For a reproducible run use
 Node 23.6 and Git Bash from the repository root. No package install is
-needed. The private checkout contains the experiments and frozen results;
-the public site is a separate, generated-anatomy build.
+needed.
 
 1. [Model and evidence](sources/evidence.md): distinguish reconstructions,
    generated anatomy and assumptions. See [pathways](sources/pathway.md)
@@ -235,8 +238,8 @@ row for compartment redox, energy, repair and D1 persistence diagnostics.
 
 This is a separate standardized high-duty experiment, not a change to
 the live terminal, genetic settings, or the original four-arm protocol.
-The public example uses a generated spine and calcium trajectory. The
-private and public AMPA magnitudes are **not interchangeable**. See the
+The live demo uses a generated spine and calcium trajectory. AMPA
+magnitudes from the demo and research model are **not interchangeable**. See the
 [four-hour research runs and caveats](phase2/README.md) and the
 [assumption ledger](sources/pathway.md#terminal-defenses).
 
@@ -265,8 +268,8 @@ field can also be used independently in Node. The numeric extract is checked
 in for offline use; `node sources/prepare-pathway.cjs` reads two pinned
 upstream data blobs with `gh` and only creates a missing extract. It does
 not execute external code. Run `node --test pathway.test.js model.test.js`
-and `node check-trials.cjs`. Only `node build-public.cjs` prepares a public
-bundle; do not publish this research checkout.
+and `node check-trials.cjs`. Run `node build-public.cjs` to prepare the
+live demo bundle rather than serving this repository as a website.
 
 Clone this repository or download and extract the ZIP, keeping `sources/`
 beside `index.html`. See the [source and attribution notes](sources/evidence.md)
@@ -350,7 +353,7 @@ remodeling. The CPU solver works offline without a GPU.
 
 Run `node build-public.cjs` from this checkout. It writes a content-addressed
 `snc-msn-dopamine-simulator` folder under `.publish` and prints its location. Use **only
-that folder** as the static site root, never the private checkout or its Git
+that folder** as the static site root, never the research checkout or its Git
 history. The deployment contains an explicit list of runtime assets, the
 CC0 structure data and the four credited CC BY figures. The build checks
 figure digests, required assets and the output inventory. Serve over HTTPS
