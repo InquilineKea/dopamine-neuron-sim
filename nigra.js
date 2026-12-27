@@ -35,37 +35,54 @@ function makeNigra() {
     return geometry;
   }
 
-  function create() {
+  function create(brake) {
     const { sections, ais, axon } = reconstruct();
     const nodes = sections.map(({ branch, parent, link, cap }) => ({
       branch, parent, link, cap, v: -63, peak: -63, gates: channels.gates(-63),
       ca: 0.12, g: 0, rhs: 0, iNa: 0, iK: 0, iCa: 0, spikes: 0, last: -10000
     }));
-    return { nodes, ais, axon, time: 0, spikes: [], pending: [], arrivals: 0, lastArrival: -10000,
+    const cell = { nodes, ais, axon, time: 0, spikes: [], pending: [], arrivals: 0, lastArrival: -10000,
       localDA: 0, d2: 0, calcium: 0, drive: 0, released: 0, stimulus: 0 };
+    if (brake) {
+      const slow = Float64Array.from({length:2601}, (_, i) =>
+        1 / (1 + Math.exp((brake.halfNa - (i / 10 - 140)) / 3)));
+      for (const x of nodes) x.slow = 1;
+      cell.meter = { brake, slow, atp:2500, katp:0, cost:0, generated:0, ca:0 };
+    }
+    return cell;
   }
 
   function integrate(cell, p, current) {
-    const { nodes } = cell;
+    const { nodes, meter } = cell;
+    const b = meter?.brake, leak = .034 * (b?.leak ?? 1), capacitive = (b?.cm ?? 1) / dt;
+    if (meter) {
+      const ratio = meter.atp / (3000 - meter.atp);
+      meter.katp = b.katp / (1 + (ratio / b.halfATP) ** 4);
+    }
     for (const x of nodes) {
       const y = x.gates, axonal = x.branch >= 58;
       const v = x.v, c = x.cap, f = channels.step(x, axonal);
       y.hcn += (f.hcn - y.hcn) * 0.00067;
-      const na = p.sncNa * (axonal ? 90 : 28) * y.m ** 3 * y.h;
+      if (b?.slowNa) {
+        const depol = meter.slow[Math.max(0,Math.min(2600,Math.round(1400 + 10 * v)))];
+        x.slow += dt * ((1 - depol) * (1 - x.slow) / b.recovery - depol * x.slow / b.inactivation);
+      }
+      const na = p.sncNa * (axonal ? 90 : 28) * y.m ** 3 * y.h * (x.slow ?? 1);
       const k = p.sncK * (axonal ? 38 : 18) * y.k ** 4;
-      const a = axonal ? 0 : 1.1 * y.a ** 3 * y.b;
+      const a = axonal ? 0 : 1.1 * y.a ** 3 * y.b * (b?.aType ?? 1);
       const ca = axonal ? 0 : 0.045 * p.sncCa * y.l ** 2;
       const sk = axonal ? 0 : 0.14 * p.sncSK * x.ca ** 3 / (0.015625 + x.ca ** 3);
       const ih = axonal ? 0 : p.hcn * 0.025 * y.hcn;
       const girk = axonal ? 0 : 0.027 * cell.d2;
       const leakNa = axonal ? 0 : 0.021 * p.pace * (1 - 0.25 * cell.d2);
-      const gK = k + a + sk + girk;
+      const gK = k + a + sk + girk + (meter && (axonal || !x.branch) ? meter.katp : 0);
       x.iNa = c * na * (55 - v);
       x.iK = c * gK * (-90 - v);
       x.iCa = c * ca * (115 - v);
-      x.ca += dt * (ca * (115 - v) * 0.019 - x.ca / 95);
-      x.g = c * (1 / dt + 0.034 + na + gK + ca + ih + leakNa) + x.link;
-      x.rhs = c * (v / dt - 0.034 * 67 + 55 * na - 90 * gK + 115 * ca - 35 * ih);
+      x.ca += dt * (ca * (115 - v) * 0.019 - x.ca / (b?.caTau ?? 95));
+      if (meter) { x.gNa = na; x.gPace = leakNa; x.gCa = ca; }
+      x.g = c * (capacitive + leak + na + gK + ca + ih + leakNa) + x.link;
+      x.rhs = c * (v / dt * (b?.cm ?? 1) - leak * 67 + 55 * na - 90 * gK + 115 * ca - 35 * ih);
     }
     nodes[0].rhs += current;
     for (let i = nodes.length - 1; i > 0; i--) {
@@ -74,6 +91,7 @@ function makeNigra() {
       up.rhs += w * x.rhs;
     }
     cell.time += dt;
+    let sodium = 0, calcium = 0;
     for (let i = 0; i < nodes.length; i++) {
       const x = nodes[i];
       const v = (x.rhs + (i ? x.link * nodes[x.parent].v : 0)) / x.g;
@@ -87,8 +105,23 @@ function makeNigra() {
         // Only a propagated distal crossing can drive the virtual projection.
         if (i === cell.axon && p.connected) cell.pending.push(cell.time + 8);
       }
+      if (meter) {
+        sodium += x.cap * Math.max(0, x.gNa * (55 - v) - x.gPace * v);
+        calcium += x.cap * Math.max(0, x.gCa * (115 - v));
+      }
       x.v = v;
       x.peak = Math.max(x.peak, v);
+    }
+    if (meter) {
+      // Solved pA ms -> elementary charges. Charge 1 ATP per 3 Na or 1 Ca.
+      const charges = dt * 1e-15 / 1.602176634e-19;
+      const cost = charges * (sodium / 3 + calcium / 2);
+      const generation = dt * (3000 - meter.atp) / b.refuel;
+      meter.cost += cost;
+      meter.ca += charges * calcium / 2;
+      meter.generated += generation * b.volume * 602.2;
+      meter.atp += generation - cost / (b.volume * 602.2);
+      if (!(meter.atp > 0 && meter.atp < 3000)) throw Error("SNc ATP out of bounds");
     }
   }
 

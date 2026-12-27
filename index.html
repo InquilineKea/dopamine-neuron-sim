@@ -61,6 +61,10 @@
   <script defer src="renewal-panel.js"></script>
   <script defer src="selection-assay.js"></script>
   <script defer src="selection-panel.js"></script>
+  <script defer src="interference-assay.js"></script>
+  <script defer src="coincidence-assay.js"></script>
+  <script defer src="braking-assay.js"></script>
+  <script defer src="benchmark-panel.js"></script>
   <script defer src="defense-panel.js"></script>
   <script defer src="cell-map.js"></script>
   <script defer src="reconstruction.js"></script>
@@ -399,6 +403,7 @@
           <button class="assay" id="openMemory"><i data-icon="vesicle"></i><span>Synaptic memory<small>Follow learning for 24 hours</small></span><i data-icon="arrow"></i></button>
           <button class="assay" id="openRenewal"><i data-icon="branch"></i><span>Synaptic renewal<small>Track patterns through turnover</small></span><i data-icon="arrow"></i></button>
           <button class="assay" id="openSelection"><i data-icon="scope"></i><span>Memory selection<small>Keep, update or forget</small></span><i data-icon="arrow"></i></button>
+          <button class="assay" id="openBenchmarks"><i data-icon="scope"></i><span>Benchmarks<small>Interference, timing and SNc block</small></span><i data-icon="arrow"></i></button>
           <details id="otherTransport">
             <summary>Leak &amp; replenishment</summary>
             <div id="cycling"></div>
@@ -639,6 +644,7 @@
         <button id="memoryTab" aria-pressed="false" aria-controls="memoryLab">Memory</button>
         <button id="renewalTab" aria-pressed="false" aria-controls="renewalLab">Renewal</button>
         <button id="selectionTab" aria-pressed="false" aria-controls="selectionLab">Selection</button>
+        <button id="benchmarksTab" aria-pressed="false" aria-controls="benchmarksLab">Benchmarks</button>
       </div>
       <button id="closeDefense" class="square" aria-label="Close defense experiment"><i data-icon="x"></i></button>
     </div>
@@ -692,6 +698,37 @@
         <h3>What runs</h3>
         <p>Eight terminals replay the same release attempts with 70% initial GSH, 80% VMAT2 and 2&times; reactive iron. Conditioning uses a reduced DAT return kernel. A fresh 3D probe tests the conditioned terminals against tagged and untagged neighbors. S30 is the target advantage in retained AMPA after 30 minutes, not accumulated learning.</p>
         <p>Peroxide directs all MAO turnover to local peroxide. Shuttle routes an assumed share to respiration instead. Damage is cumulative protein adduction weighted by assumed functional reserve, not cell loss. <a href="sources/pathway.md" target="_blank" rel="noopener">Equations, units &amp; evidence</a></p>
+      </div>
+    </article>
+    <article id="benchmarksLab" hidden>
+      <div>
+        <div class="row"><button class="primary" id="runBench">Run</button><button id="saveBench" disabled>All rows CSV</button></div>
+        <progress id="benchProgress" aria-label="Benchmark progress" max="1" value="0" hidden></progress>
+        <p id="benchStatus" role="status"></p>
+        <fieldset id="benchFields">
+          <label>Experiment<select id="benchMode">
+            <option value="interference">01 / Ongoing interference</option>
+            <option value="coincidence">02 / Coincidence gate</option>
+            <option value="braking">03 / SNc braking</option>
+          </select></label>
+          <div id="benchInputs"></div>
+        </fieldset>
+        <p id="benchPlan"></p>
+        <p>Runs in an isolated worker. A single run is not a population estimate.
+          <a href="sources/pathway.md#benchmarks" target="_blank" rel="noopener">Equations and limits</a></p>
+      </div>
+      <div>
+        <div class="row"><h3 id="benchTitle"></h3><small id="benchCaption"></small></div>
+        <div class="renewal-scope" id="benchIntro"></div>
+        <div id="benchResults" hidden>
+          <div class="storage-pair">
+            <label>Inspect<select id="benchSlice"></select></label>
+            <label>Chart<select id="benchMetric"></select></label>
+          </div>
+          <div class="renewal-scope" id="benchPlot"></div>
+          <div class="defense-scroll"><table><thead><tr id="benchHead"></tr></thead><tbody id="benchRows"></tbody></table></div>
+          <p id="benchNote"></p>
+        </div>
       </div>
     </article>
     <article id="selectionLab" hidden>

@@ -1,7 +1,7 @@
 "use strict";
 
-function makeMemoryPathways(F,spines,stream) {
-  const before=4000,after=2000,horizons=[1800,14400,86400];
+function makeMemoryPathways(F,spines,stream,before=4000,after=2000) {
+  const horizons=[1800,14400,86400];
   const fraction=x=>-Math.expm1(-x);
   const hill=x=>x*x/(1+x*x);
   const pool=60,domain=.04/.0016605; // molecules per uM in one 0.04 um^3 domain
@@ -96,11 +96,11 @@ function makeMemoryPathways(F,spines,stream) {
     s.kinase+=dt*(activate-s.kinase)/(activate>s.kinase?.08:.22);
   }
 
-  function signal(s,o,shared,ca,ac1,dt,c) {
+  function signal(s,o,shared,ca,ac1,dt,c,pka) {
     const local=o.akap*s.kinase+(1-o.akap)*shared;
-    s.pka=local/(1+2*s.t75);
+    s.pka=pka??local/(1+2*s.t75);
     const cdk5=.13*(1-s.t75),pp2a=.13*o.pp2a*(1+4*local+2*ca);
-    const on34=o.holdDARPP?o.pp2b*.45*s.t34:3*s.pka*(1-s.t34),pp2b=o.pp2b*(.45+2*ca);
+    const on34=o.t34KO?0:o.holdDARPP?o.pp2b*.45*s.t34:3*s.pka*(1-s.t34),pp2b=o.pp2b*(.45+2*ca);
     if(!o.holdDARPP) {
       s.t75+=dt*o.darpp*(cdk5-pp2a*s.t75);
       s.t34+=dt*o.darpp*(on34-pp2b*s.t34);
@@ -113,10 +113,14 @@ function makeMemoryPathways(F,spines,stream) {
     c.phosphoATP+=dt*(o.darpp*80*(cdk5+on34)+60*auto+60*(on831+on845));
     s.tag+=(1-s.tag)*dt*12*ca*s.camk;
     // No subtraction of the tonic input or access to the pulse time.
-    s.write+=dt*ac1*s.s831*s.s845*s.pka;
+    if(o.tauE) {
+      const e=s.eligibility??0;
+      s.eligibility=e+dt*(4*ca*(1-e)-e/o.tauE);
+    }
+    s.write+=dt*(s.eligibility??ac1)*s.s831*s.s845*s.pka;
   }
 
-  function clock(states,o,counts,offset,ca,ac1,dt,mix,c) {
+  function clock(states,o,counts,offset,ca,ac1,dt,mix,c,clamp) {
     let fast=0,slow=0,shared=0;
     for(let j=0;j<4;j++) {
       const s=states[j];
@@ -127,15 +131,18 @@ function makeMemoryPathways(F,spines,stream) {
       kinase(s,o,fast,slow,mix,dt,c);
       shared+=s.kinase/4;
     }
-    for(const s of states) signal(s,o,shared,ca,ac1,dt,c);
+    for(let j=0;j<4;j++) signal(states[j],o,shared,ca,ac1,dt,c,clamp?.[offset+j]);
   }
 
-  function prepare(o,input,g) {
+  function prepare(o,input,g,equilibrium) {
     const mean=pool*o.bath/(o.bath+g.types[0].kd),bath=Array(4).fill(mean);
-    const states=Array.from({length:4},state),warm=costs(),baseline=costs();
-    if(!o.darpp) for(const s of states) s.t75=0;
-    for(let k=0;k<100000;k++) clock(states,o,bath,0,0,0,.02,0,warm);
-    for(let k=0;k<100;k++) clock(states,o,bath,0,0,0,.01,0,baseline);
+    if(!equilibrium) {
+      const states=Array.from({length:4},state),warm=costs(),baseline=costs();
+      if(!o.darpp) for(const s of states) s.t75=0;
+      for(let k=0;k<100000;k++) clock(states,o,bath,0,0,0,.02,0,warm);
+      for(let k=0;k<100;k++) clock(states,o,bath,0,0,0,.01,0,baseline);
+      equilibrium={initial:states[0],baseline};
+    }
     const dt=o.stepMs/1000,mix=fraction(dt*o.neck);
     const cue=input.traces[+o.glutamate],calcium=[];
     let prime=0,ac1=0;
@@ -153,9 +160,9 @@ function makeMemoryPathways(F,spines,stream) {
     // basal cycling and still sees all acute occupancy and calcium changes.
     const regulation={...o,rest:mean,holdD1:["receptor","all"].includes(o.clamp),
       holdPDE:["pde","all"].includes(o.clamp),holdDARPP:["darpp","all"].includes(o.clamp)};
-    return {initial:states[0],baseline,dt,mix,calcium,regulation};
+    return {initial:equilibrium.initial,baseline:equilibrium.baseline,dt,mix,calcium,regulation};
   }
-  function cascade(o,prepared,counts,record=false,index=0) {
+  function cascade(o,prepared,counts,record=false,index=0,control={}) {
     const {initial,dt,mix,calcium}=prepared;
     const states=Array.from({length:4},()=>({...initial})),c=costs(),trace=[];
     if(o.shufflePast) {
@@ -172,9 +179,14 @@ function makeMemoryPathways(F,spines,stream) {
     }
     for(let i=0;i<calcium.length;i++) {
       const {ms,ca,ac1}=calcium[i];
-      clock(states,prepared.regulation,counts,4*i,ca,ac1,dt,mix,c);
+      clock(states,prepared.regulation,counts,4*i,ca,ac1,dt,mix,c,control.clamp);
       for(let j=0;j<4;j++) {
         const s=states[j];
+        if(control.record) control.record[4*i+j]=s.pka;
+        if(control.monitor) {
+          s.maxPKA=Math.max(s.maxPKA??0,s.pka);
+          if(ms===0) s.atDA=s.eligibility??0;
+        }
         if(ms>=-4000 && ms< -3200) {
           s.tonic+=s.drive*dt/.8; s.basalPKA+=s.pka*dt/.8;
         }
@@ -254,7 +266,8 @@ function makeMemoryPathways(F,spines,stream) {
     }
     return epochs;
   }
-  return {before,after,horizons,history,prepare,cascade,retain,costs};
+  return {before,after,horizons,history,prepare,cascade,retain,costs,
+    extended:()=>makeMemoryPathways(F,spines,stream,6000,3000)};
 }
 const MemoryPathways=typeof module==="undefined"?makeMemoryPathways(TargetField,SpineDynamics,MolecularNoise.stream):
   makeMemoryPathways(require("./target-field.js"),require("./spine-dynamics.js"),require("./molecular-noise.js").stream);

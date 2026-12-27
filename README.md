@@ -12,6 +12,11 @@ for the reconstructed cells, research experiments and archived results.
 
 ## Research workflow
 
+For the three [interference, coincidence and SNc braking experiments](phase3/README.md),
+open **VMAT2 lab -> Benchmarks** or append `#benchmarks` to the simulator URL.
+The [methods](sources/pathway.md#benchmarks) distinguish reward information from
+input familiarity, and somatic block from loss of axonal output.
+
 Open `index.html` locally for the simulator. For a reproducible run use
 Node 23.6 and Git Bash from the repository root. No package install is
 needed.

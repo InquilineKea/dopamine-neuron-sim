@@ -16,7 +16,8 @@ function checked(name, digest) {
 }
 checked("sources/nigra-trace.js", "b0bcd8fa9fc098f26d759adbba7401d6e0285d5d50e50410bf745c66e2ea5447");
 checked("sources/traces.js", "17c5c12c111f951904a40b295afc0f46cdbac433f009e730bd4c3536620fdddf");
-const code = checked("nigra.js", "fd61e109ac039037a0fadbd57f0dcd7b1489904896c3dfe3854d4adae55783f1");
+// Keep the original metering hook pinned; compare against the live unbraked solver below.
+const code = checked("phase1/model/nigra.js", "fd61e109ac039037a0fadbd57f0dcd7b1489904896c3dfe3854d4adae55783f1");
 // Observe each solved 0.1 ms voltage, not the 1 ms trace or the explicit pre-solve current.
 const hook = "      x.v = v;";
 assert.equal(code.split(hook).length, 2);

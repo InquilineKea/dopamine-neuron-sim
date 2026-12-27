@@ -629,6 +629,161 @@ dispersion measure for this stratified design, not population inference.
 P95 is nearest rank and unstable for small cohorts. Use long exposures
 and multiple seeds before interpreting a tail.
 
+## Benchmarks
+
+Open `#benchmarks`. All three assays work on new preparations. They do not
+change the ongoing circuit, silently replace the old dynamics, or share a
+single quantitative energy boundary. Reconstructed and generated anatomy
+produce different calcium inputs and different firing rates. The research
+report uses reconstructed cells. All constants below are hypotheses except
+where a measurement is identified.
+
+### Interference and information
+
+The design follows the distinction between signal and interference in
+[Fusi, Drew & Abbott (2005)](https://doi.org/10.1016/j.neuron.2005.02.001)
+and between acquisition and ongoing cost in
+[Li & van Rossum (2020)](https://doi.org/10.7554/eLife.50804).
+It is not a reproduction of either learning rule.
+
+Each binary pattern activates 40 of 200 synapses. Select a common core
+of 0, 8 or 16, then sample remaining contacts without replacement within
+each cue. Even at zero core the expected pairwise overlap is eight.
+Each of K cues appears `2 floor(0.4 trials / K)` times in random order.
+Half the cues are consistently rewarded. Remaining trials are balanced
+fresh distractors. Measure at the end of learning, midway through the
+distractors and at the end. No cue id or answer enters a weight update.
+
+The RPE here is imposed, reward minus a fixed expectation of 0.5. It is
+not a trained critic or a signed firing-rate model. Positive errors give
+two 150-molecule packets at 300 and 350 ms; negative errors give none.
+Shuffling assigns bursts to half the presentations of **every** trained
+cue and balances both outcomes within distractors. Tonic matched delivers
+one packet every 2 s, tonic high four evenly spaced packets every 2 s.
+Neither tonic schedule encodes reward. To separate this omission from
+high exposure, phasic + tonic retains the original bursts and adds three
+background packets per trial. High D1 uses the same events with 4x
+occupancy gain capped at 1. Uniform replays phasic input while clamping
+all weights at 1. No DA removes release, not background metabolism.
+
+One continuous `Bouton` supplies all packets. In 50 ms bins D1 drive is
+`N/(N + 1.5*0.25/0.0016605)` for N free molecules in an assumed shared
+0.25 um^3 compartment; all DA returns to DAT exponentially (100 ms).
+PKA relaxes to drive with a 180 ms time constant. This is a deliberately
+reduced broadcast model, not the spatial cascade below. Let
+`G = sum(dt exp(-t/0.5) PKA)` within each 2 s trial. Active contacts
+gain `1.2 G (1-w)` and lose `0.032 w` with initial weight 0.5. Charge
+terminal ATP, plus 8 ATP per site per second, 120 per integrated PKA
+second per site, 60 per activation and 12 per AMPA-equivalent transfer
+(100 equivalents per unit weight). These are assumed operation costs;
+the uniform clamp is not charged for its initial state. Excludes cortical
+computation, training the critic, and full-cell maintenance. Count gross
+terminal quinone and DOPAL adducts separately and together, not death or
+repaired lesions. Report null for division by zero.
+
+Three distinct information questions:
+
+1. At one site, estimate Shannon MI between membership in each cue and
+   the final weight rounded to the nearest 0.1, then average over cues.
+   Subtract the exact independent-label mean: with n sites, m active and
+   b sites in one bin, average its MI contribution over the hypergeometric
+   overlap `P(k)=C(m,k) C(n-m,b-k)/C(n,b)`. Keep negative estimates.
+2. For the **whole pattern and vector**, use an
+   [InfoNCE](https://arxiv.org/abs/1807.03748) lower-bound estimator across
+   random preparations. Contrast one original pattern with 31 independent
+   unseen draws from the same input distribution, conditional on the core.
+   Ignore core sites, round weights to 0.01 and standardize the sum over
+   candidate contacts using the exact finite-population variance of a
+   random subset. With that z score, use `f=cosh(z)` (1 if constant) and
+   average `log2(32 f_true / sum(f))`. This fixed critic sees no reward.
+   The bound applies in expectation, not to each noisy run; its ceiling
+   is five bits. It detects exposure, including depression, not utility.
+3. For the downstream task, probe each cue 32 times without learning,
+   replacing 10 of 40 active contacts with formerly inactive ones. Predict
+   from the sign of summed weights (0.01 resolution) relative to population
+   mean; ties earn half credit and form a third response symbol. Estimate
+   reward-response MI across K cues for each probe pass, correct as in
+   (1), then average. The resource numerator is K times this value, not
+   joint memory capacity. Also report (1) and (2) separately per resource.
+   Signed SNR is the on-minus-off weight contrast divided by population
+   SD, oriented by reward only for evaluation; constant weights score 0.
+
+### Coincidence and molecular interventions
+
+Use the [synapse targeting](#synapse-targeting) particle field and
+[memory cascade](#synaptic-memory), not a prescribed PKA readout.
+Replay the same four D1 binding histories from -6 to +3 s relative to
+release. Move the five-pulse cortical calcium replay, shared across spines,
+from 500 ms after DA to 5 s before it. Positive lag means DA after
+glutamate onset. D1 drive represents effective G-olf coupling, not
+individual G-protein subunits. AC5 supplies the D1 component, AC1 a
+calcium-primed D1 component. PDE4 and PDE10A remove cAMP in both domains.
+PKA phosphorylates Thr34, reducing PP1 and allowing GluA1 Ser845 and
+Ser831 phosphorylation to persist. Thr34 KO sets only the Thr34
+phosphorylation rate to zero including warm-up, retaining Thr75 regulation.
+
+For normalized spine calcium c, integrate `de/dt=4c(1-e)-e/tau` with
+tau 0.5, 1 or 2 s. Replace the AC1 priming factor in the write integral
+with e; retain `pSer831 * pSer845 * PKA`. There is no programmed time
+window or hard PP1 threshold. The original write comparison restores the
+AC1 factor. All arms use the same finite stochastic capture and loss
+process, half the captured products assigned stable lifetime (mean 48 h).
+The original write control therefore tests a rule, not the complete
+historic burst experiment. Read excess AMPA counts over three neighboring
+contacts at 30 min, 4 h and 24 h relative to the release clock.
+
+The natural 5 s delay can change PKA. A separate causal control forces
+each spine's **entire** DA-aligned PKA trace from the +600 ms trial while
+leaving calcium and eligibility at the 5 s delay. This is an artificial
+intervention, not evidence that equal bursts cause equal PKA. Peak PKA
+is the maximum across the full 9 s window, including baseline fluctuations.
+No DA removes the packet but retains the bath. No Ca uses the silent
+cortical trace. These are averaging controls, not independent animals.
+
+Sources: [Yagishita et al. (2014)](https://doi.org/10.1126/science.1255514)
+measured spine enlargement, not this AMPA score.
+[Nair et al. (2015)](https://www.jneurosci.org/content/35/41/14017)
+modeled AC-coupled GPCRs. [DARPP-32 and ARPP-21 timing](https://doi.org/10.1371/journal.pcbi.1005080)
+motivates further order-selectivity controls. ARPP-21 is not included.
+
+### SNc braking
+
+The default circuit remains unchanged. Only metered preparations enable
+the two optional brakes. Each compartment's available Na fraction s
+multiplies the fast sodium conductance. At 0.1 ms steps with voltage V
+in mV and `d=logistic((V+40)/3)`, integrate
+`ds/dt=(1-d)(1-s)/160 - d*s/22` (ms). No frequency cutoff is imposed.
+Soma and axon add K conductance per pF
+`0.12 / (1 + ((ATP/ADP)/2)^4)` with reversal -90 mV. Begin with 2500 uM
+ATP and 500 uM ADP; replenish at `(3000-ATP)/900` uM/ms. One ATP pays
+for three inward Na ions or one Ca ion. Integrate NaV, pacemaker and
+CaV current at the solved voltage, converting pA ms to charges. This
+pool represents pump work only, not mitochondrial redox kinetics.
+
+The assumed 5000 um^3 accessible volume is roughly half the reconstructed
+frustum volume. A 2500 um^3 pilot exhausted ATP in the unbraked extreme
+step and was rejected, not floored. The separate braked 400 pA sensitivity
+sweep deliberately tests a smaller 2000-3000 um^3 reserve. Baseline and
+test arms within a comparison always have identical pool sizes.
+
+Score somatic block on long positive injections with an initial spike,
+none in the last 500 ms and mean soma voltage above -50 mV in the last
+250 ms. Peak ATP is maximum rolling 50 ms pump work, distinct from total
+work and the minimum concentration. Peak soma Ca is sampled each ms,
+not the integrated calcium entry over all compartments. A terminal gets
+600 DA per distal spike after the existing 8 ms delay, exponential DAT
+return (100 ms) and 2 s of post-recording chemistry. Report a second
+terminal permitting only distal spikes within 0-5 ms of a distinct
+initial-segment crossing. This latency filter is a sensitivity check,
+not proof of spike origin, especially with altered conduction speeds.
+
+[Tucker et al. (2012)](https://www.jneurosci.org/content/32/42/14519)
+and [slow sodium inactivation](https://pmc.ncbi.nlm.nih.gov/articles/PMC4254877/)
+motivate block, not a universal 15-25 Hz ceiling. [KATP effects](https://doi.org/10.1038/nn.3185)
+can depend on subpopulation and excitatory input; an outward current
+alone does not describe all burst mechanisms. [Dufour et al. (2014)](https://doi.org/10.7554/eLife.04059.006)
+provide rat comparison values, not fitted data for the mouse specimen.
+
 ## Memory selection
 
 `#selection` uses the [renewal branch](#synaptic-renewal), including its

@@ -42,6 +42,22 @@ const DefensePanel=(()=>{
           const assay=makeDefenseAssay(bouton,tissue,protocol,defense,spines);
           const lumen=makeVesicleLumen(bouton,protocol,tissue,assay);
           const pore=makePoreMobilization(bouton,lumen,assay);
+          if(data.benchmark) {
+            const report=progress=>self.postMessage({progress});
+            const {stream}=makeMolecularNoise(bouton,defense,domains,chem,protocol,assay.events);
+            let rows;
+            if(data.benchmark==="braking") rows=makeBrakingAssay(Nigra,model,bouton).compare(data.job,report);
+            else if(data.benchmark==="interference") rows=makeInterferenceAssay(bouton,stream).compare(data.job,report);
+            else {
+              const waves=makeWaveformAssay(bouton,tissue,protocol,pore,spines);
+              const particles=makeTargetField(bouton,waves,stream);
+              const target=makeTargetAssay(bouton,particles,stream);
+              const paths=makeMemoryPathways(particles,SpineDynamics,stream);
+              const memory=makeMemoryAssay(target,particles,paths,spines,stream);
+              rows=makeCoincidenceAssay(memory,paths.extended()).run(data.job,spines.replay(),report);
+            }
+            return self.postMessage({rows});
+          }
           if(data.wave) {
             const waves=makeWaveformAssay(bouton,tissue,protocol,pore,spines);
             const options=waves.settings(data.job);
@@ -101,7 +117,7 @@ const DefensePanel=(()=>{
       makePulseTrace,makeTerminalDefense,makeBouton,makeStriatalField,makeDefenseAssay,makeBurstProtocol,makeSpineAssay,
       makeVesicleAssay,makeVesicleLumen,makePoreMobilization,makeWaveformAssay,makeMolecularNoise,
       makeTargetField,makeTargetAssay,makeMemoryPathways,makeMemoryAssay,makeRenewalBranch,makeRenewalAssay,
-      makeSelectionAssay];
+      makeSelectionAssay,makeInterferenceAssay,makeCoincidenceAssay,makeBrakingAssay];
     const url=URL.createObjectURL(new Blob([`"use strict";
       let CellTraces,NigraTrace,ActiveChannels,Nigra,SpineDynamics,Anatomy,Homeostasis,CellSystems,SpinyCable;
       ${factories.join("\n")}
@@ -245,7 +261,7 @@ const DefensePanel=(()=>{
   function open(noise=false) {
     if(running) toggle();
     $("defensePanel").showModal();
-    NoisePanel.show(["profiles","storage","lumens","pores","waveforms","targeting","memory","renewal","selection"].includes(noise)?noise:noise===true);
+    NoisePanel.show(["profiles","storage","lumens","pores","waveforms","targeting","memory","renewal","selection","benchmarks"].includes(noise)?noise:noise===true);
     $("defenseLab").scrollTop=0;
     prepare();
   }
@@ -260,6 +276,7 @@ const DefensePanel=(()=>{
     MemoryPanel.initialize(createWorker);
     RenewalPanel.initialize(createWorker);
     SelectionPanel.initialize(createWorker);
+    BenchmarkPanel.initialize(createWorker);
     for(const [key,label] of Object.entries(D.cases)) $("defenseArm").add(new Option(`${key} / ${label}`,key));
     function sliders(items) {
       return items.map(([key,label,min=0,max=2,initial=1])=>`<label>${label}<output id="def-out-${key}"></output>
@@ -282,6 +299,7 @@ const DefensePanel=(()=>{
       MemoryPanel.close();
       RenewalPanel.close();
       SelectionPanel.close();
+      BenchmarkPanel.close();
     };
     $("defenseFields").oninput=prepare;
     $("runDefense").onclick=run;
