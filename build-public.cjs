@@ -18,7 +18,7 @@ const scripts = [
   "vesicle-lumen", "lumen-panel", "pore-mobilization", "pore-panel", "waveform-assay", "waveform-panel",
   "target-field", "target-assay", "target-panel", "memory-pathways", "memory-assay", "memory-panel",
   "renewal-branch", "renewal-assay", "renewal-panel", "selection-assay", "selection-panel", "defense-panel",
-  "interference-assay", "coincidence-assay", "braking-assay", "benchmark-panel",
+  "interference-assay", "coincidence-assay", "braking-assay", "propagation-assay", "consolidation-assay", "benchmark-panel",
   "cell-map", "reconstruction", "neuron", "terminal", "sources/backbones", "sources/feedback-structures",
   "molecules", "feedback", "tissue", "instruments", "trials", "molecular-batch", "spine-gpu",
   "compute-workers", "acceleration", "performance-panel", "trial-panel", "circuit-panel", "app"
@@ -121,7 +121,9 @@ the selected spine. No installation or uploads are needed.
 
 Open **VMAT2 lab -> Benchmarks** or use \`#benchmarks\` to compare memory under
 interference, shift dopamine relative to calcium, or test slow sodium
-inactivation and ATP-sensitive potassium channels. The browser runs its
+inactivation and ATP-sensitive potassium channels. Trace spike direction
+along the axon, test a hypothetical fork, or compare memory across four
+weeks and measure incorrect assignment of reward. The browser runs its
 own simulations; the research archives and fit are not bundled here.
 
 Open [Trace dopamine](https://inquilinekea.github.io/${project}/#pulse) to

@@ -7,6 +7,7 @@ phase1/spatial-p187s/geometry.json linguist-generated=true
 phase1/model/** linguist-generated=true
 phase2/**/*.ndjson linguist-generated=true
 phase3/*.ndjson linguist-generated=true
+phase4/*.ndjson linguist-generated=true
 sources/traces.js linguist-generated=true
 sources/nigra-trace.js linguist-generated=true
 sources/backbones.js linguist-generated=true

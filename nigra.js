@@ -3,7 +3,6 @@
 function makeNigra() {
   const trace = typeof module === "undefined" ? NigraTrace : require("./sources/nigra-trace.js");
   const channels = typeof module === "undefined" ? ActiveChannels : require("./channels.js");
-  const dt = 0.1;
   let geometry;
 
   // Preserve the measured paths (x,y,z,diameter in um) and the axon-bearing
@@ -54,6 +53,7 @@ function makeNigra() {
 
   function integrate(cell, p, current) {
     const { nodes, meter } = cell;
+    const dt = cell.fine ? .05 : .1;
     const b = meter?.brake, leak = .034 * (b?.leak ?? 1), capacitive = (b?.cm ?? 1) / dt;
     if (meter) {
       const ratio = meter.atp / (3000 - meter.atp);
@@ -61,13 +61,13 @@ function makeNigra() {
     }
     for (const x of nodes) {
       const y = x.gates, axonal = x.branch >= 58;
-      const v = x.v, c = x.cap, f = channels.step(x, axonal);
-      y.hcn += (f.hcn - y.hcn) * 0.00067;
+      const v = x.v, c = x.cap, f = channels.step(x, axonal, cell.fine);
+      y.hcn += (f.hcn - y.hcn) * (cell.fine ? 1 - Math.sqrt(1 - .00067) : .00067);
       if (b?.slowNa) {
         const depol = meter.slow[Math.max(0,Math.min(2600,Math.round(1400 + 10 * v)))];
-        x.slow += dt * ((1 - depol) * (1 - x.slow) / b.recovery - depol * x.slow / b.inactivation);
+        x.slow += dt * ((1 - depol) * (1 - x.slow) / (x.nav?.recovery ?? b.recovery) - depol * x.slow / b.inactivation);
       }
-      const na = p.sncNa * (axonal ? 90 : 28) * y.m ** 3 * y.h * (x.slow ?? 1);
+      const na = p.sncNa * (x.nav?.density ?? (axonal ? 90 : 28)) * y.m ** 3 * y.h * (x.slow ?? 1);
       const k = p.sncK * (axonal ? 38 : 18) * y.k ** 4;
       const a = axonal ? 0 : 1.1 * y.a ** 3 * y.b * (b?.aType ?? 1);
       const ca = axonal ? 0 : 0.045 * p.sncCa * y.l ** 2;
@@ -75,7 +75,7 @@ function makeNigra() {
       const ih = axonal ? 0 : p.hcn * 0.025 * y.hcn;
       const girk = axonal ? 0 : 0.027 * cell.d2;
       const leakNa = axonal ? 0 : 0.021 * p.pace * (1 - 0.25 * cell.d2);
-      const gK = k + a + sk + girk + (meter && (axonal || !x.branch) ? meter.katp : 0);
+      const gK = k + a + sk + girk + (meter && (axonal || !x.branch) ? x.local?.katp ?? meter.katp : 0);
       x.iNa = c * na * (55 - v);
       x.iK = c * gK * (-90 - v);
       x.iCa = c * ca * (115 - v);
@@ -85,6 +85,7 @@ function makeNigra() {
       x.rhs = c * (v / dt * (b?.cm ?? 1) - leak * 67 + 55 * na - 90 * gK + 115 * ca - 35 * ih);
     }
     nodes[0].rhs += current;
+    if (cell.axonInput) nodes[cell.axonInput.index].rhs += cell.axonInput.current;
     for (let i = nodes.length - 1; i > 0; i--) {
       const x = nodes[i], up = nodes[x.parent], w = x.link / x.g;
       up.g += w * (x.g - x.link);
@@ -106,7 +107,10 @@ function makeNigra() {
         if (i === cell.axon && p.connected) cell.pending.push(cell.time + 8);
       }
       if (meter) {
-        sodium += x.cap * Math.max(0, x.gNa * (55 - v) - x.gPace * v);
+        const inward = x.cap * Math.max(0, x.gNa * (55 - v) - x.gPace * v);
+        // Local pumps replace, rather than duplicate, the global axonal debit.
+        if (!x.local) sodium += inward;
+        if (cell.projection && i >= cell.ais) cell.projection.step(i, x, v, cell.time, dt, inward);
         calcium += x.cap * Math.max(0, x.gCa * (115 - v));
       }
       x.v = v;
@@ -130,7 +134,7 @@ function makeNigra() {
     cell.localDA *= 0.995;
     cell.d2 += (p.sncD2 * cell.localDA / (2 + cell.localDA) - cell.d2) / 140;
     for (const x of cell.nodes) x.peak = -Infinity;
-    for (let j = 0; j < 10; j++) integrate(cell, p, cell.stimulus);
+    for (let j = 0; j < (cell.fine ? 20 : 10); j++) integrate(cell, p, cell.stimulus);
     while (cell.spikes[0] <= cell.time - 1000) cell.spikes.shift();
     if (!p.connected) cell.pending.length = 0;
     // Ca decays over 12 ms; the cubic fusion drive from an isolated impulse

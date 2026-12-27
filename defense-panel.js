@@ -47,6 +47,14 @@ const DefensePanel=(()=>{
             const {stream}=makeMolecularNoise(bouton,defense,domains,chem,protocol,assay.events);
             let rows;
             if(data.benchmark==="braking") rows=makeBrakingAssay(Nigra,model,bouton).compare(data.job,report);
+            else if(data.benchmark==="propagation") {
+              const axon=makePropagationAssay(Nigra,makeBrakingAssay(Nigra,model,bouton));
+              const traces=axon.compare(data.job,report);
+              return self.postMessage({rows:traces.map(t=>t.row),traces});
+            } else if(data.benchmark==="consolidation" || data.benchmark==="credit") {
+              const memory=makeConsolidationAssay(makeInterferenceAssay(bouton,stream),bouton,stream);
+              rows=data.benchmark==="credit"?memory.sweep(data.job,report):memory.compare(data.job,report);
+            }
             else if(data.benchmark==="interference") rows=makeInterferenceAssay(bouton,stream).compare(data.job,report);
             else {
               const waves=makeWaveformAssay(bouton,tissue,protocol,pore,spines);
@@ -117,7 +125,7 @@ const DefensePanel=(()=>{
       makePulseTrace,makeTerminalDefense,makeBouton,makeStriatalField,makeDefenseAssay,makeBurstProtocol,makeSpineAssay,
       makeVesicleAssay,makeVesicleLumen,makePoreMobilization,makeWaveformAssay,makeMolecularNoise,
       makeTargetField,makeTargetAssay,makeMemoryPathways,makeMemoryAssay,makeRenewalBranch,makeRenewalAssay,
-      makeSelectionAssay,makeInterferenceAssay,makeCoincidenceAssay,makeBrakingAssay];
+      makeSelectionAssay,makeInterferenceAssay,makeCoincidenceAssay,makeBrakingAssay,makePropagationAssay,makeConsolidationAssay];
     const url=URL.createObjectURL(new Blob([`"use strict";
       let CellTraces,NigraTrace,ActiveChannels,Nigra,SpineDynamics,Anatomy,Homeostasis,CellSystems,SpinyCable;
       ${factories.join("\n")}

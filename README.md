@@ -12,10 +12,14 @@ for the reconstructed cells, research experiments and archived results.
 
 ## Research workflow
 
-For the three [interference, coincidence and SNc braking experiments](phase3/README.md),
-open **VMAT2 lab -> Benchmarks** or append `#benchmarks` to the simulator URL.
-The [methods](sources/pathway.md#benchmarks) distinguish reward information from
-input familiarity, and somatic block from loss of axonal output.
+Open **VMAT2 lab -> Benchmarks** or `index.html#benchmarks` in this checkout.
+The [latest experiments](phase4/README.md) track spike direction and local ATP
+along the axon, compare five timescales of synaptic storage, and test how long
+reward can be delayed before unrelated inputs capture the signal. Probe
+familiarity, reward prediction and action choice separately. The original
+[interference, coincidence and SNc braking experiments](phase3/README.md)
+are still available. See the [equations and limitations](sources/pathway.md#benchmarks).
+The separate live demo does not automatically receive research updates.
 
 Open `index.html` locally for the simulator. For a reproducible run use
 Node 23.6 and Git Bash from the repository root. No package install is
@@ -37,9 +41,11 @@ node --permission --allow-fs-read=. phase2/memory.cjs report
 node --permission --allow-fs-read=. phase2/renewal.cjs report
 node --permission --allow-fs-read=. phase2/selection.cjs report
 node --permission --allow-fs-read=. phase2/selection.cjs report --check
+node --permission --allow-fs-read=. phase3/report.cjs
+node --permission --allow-fs-read=. phase4/report.cjs
 ```
 
-Run `node --test model.test.js pathway.test.js phase2/*.test.cjs` for
+Run `node --test model.test.js pathway.test.js phase2/*.test.cjs phase3/*.test.cjs phase4/*.test.cjs` for
 the core and experiment tests. For the separate offline edition follow
 the [public build instructions](#public-website).
 

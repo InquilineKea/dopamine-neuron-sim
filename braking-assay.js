@@ -100,7 +100,7 @@ function makeBrakingAssay(N,M,B) {
     }
     return rows;
   }
-  return {defaults,arms,schedules,prepare,protocol,compare};
+  return {defaults,arms,schedules,prepare,protocol,compare,terminal};
 }
 const BrakingAssay=typeof module==="undefined"?makeBrakingAssay(Nigra,Striatum,Bouton):
   makeBrakingAssay(require("./nigra.js"),require("./model.js"),require("./bouton.js"));

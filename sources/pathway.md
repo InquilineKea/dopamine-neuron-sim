@@ -631,7 +631,7 @@ and multiple seeds before interpreting a tail.
 
 ## Benchmarks
 
-Open `#benchmarks`. All three assays work on new preparations. They do not
+Open `#benchmarks`. The six assays work on new preparations. They do not
 change the ongoing circuit, silently replace the old dynamics, or share a
 single quantitative energy boundary. Reconstructed and generated anatomy
 produce different calcium inputs and different firing rates. The research
@@ -783,6 +783,134 @@ motivate block, not a universal 15-25 Hz ceiling. [KATP effects](https://doi.org
 can depend on subpopulation and excitatory input; an outward current
 alone does not describe all burst mechanisms. [Dufour et al. (2014)](https://doi.org/10.7554/eLife.04059.006)
 provide rat comparison values, not fitted data for the mouse specimen.
+
+### Axon propagation
+
+The first three studies motivate an additional question: does the axon
+require ongoing somatic drive even if the soma stops crossing threshold?
+Run the same braked cable, not a prescribed train. Use 200 ms warm-up,
+200 ms baseline, a 1 s injection, then 400 ms recovery. Compare nine arms:
+original axonal kinetics, regional Na, regional Na with segment ATP,
+a hypothetical fork, low supply at the fork, weak daughter, a mid-step
+disconnect, isolation from the start, and isolation with local stimulation.
+These are interventions on the simulation only. No mechanism is enabled in
+the main circuit by opening the panel.
+
+| Region | Effective Na density (nS/pF) | Gate shift (mV) | Fast h rate factor | Slow recovery (ms) |
+|---|---:|---:|---:|---:|
+| Soma / dendrites | 28 | 0 | 1 | 160 |
+| Original axon including AIS | 90 | 0 | 1 | 160 |
+| Regional AIS | 100 | -1 | 1.05 | 145 |
+| First 40% of downstream segments | 72 | 2 | .95 | 185 |
+| Remaining axon | 58 | 4 | .85 | 210 |
+
+The shift acts on m, h and h relaxation via V minus shift. The axonal m
+curve already differs from somatodendritic m. These are illustrative
+populations, not a fit of NaV isoform abundance. K and slow-inactivation
+onset are unchanged. Set the first post-AIS axial conductance to zero
+for isolation; a positive control supplies 90 pA for 2 ms every 100 ms
+near the distal end. It tests direction inference, not nicotinic receptor
+kinetics. Regional Na scale applies downstream of the AIS.
+
+The added daughter copies the last approximately 45% of axon segments
+at 0.8x diameter, scaling membrane area by 0.8 and axial resistance by
+1/0.8^2. Both arms load the implicit tree solve. In the weak-daughter
+control multiply only its Na conductance by 0.2. A spatial refinement
+splits each post-AIS segment into two with half the area and resistance;
+it does not add a specimen trace. Temporal refinement halves the 0.1 ms
+step and converts each fast gate's relaxation fraction f to `1-sqrt(1-f)`.
+The outer drive, D2 and release clocks remain at 1 ms.
+
+For the local ATP arms, compute equivalent cylinder volume `area^2/(4*pi*length)`
+in um^3. Debit solved inward Na charge locally, not again in the global
+pool. Model supply in uM/ms by `(3000-ATP)*(0.1+mito)/150`. The 0.1 is
+fixed background regeneration; the adjustable part is effective mitochondrial
+capacity, reduced to 65% on the daughter. Feed each local ATP/ADP back
+to its own KATP channels. Unpaid demand is accumulated and flagged, not
+silently funded. These rows cannot support physiological comparisons:
+the electrical solve does not track loss of ionic gradients at ATP exhaustion.
+No local CaV current, ATP transport or mitochondrial trafficking is inferred.
+Segment CSV costs include warm-up and recovery; only the main tip drives
+the phase 3 terminal and its adduct ledger, excluding warm-up.
+
+Interpolate upward crossings at -5 mV and independently at -20 mV with
+2 ms exclusion per site. Link only previously crossed neighbors within
+1.2 ms, once per outgoing edge, never immediately reversing the edge.
+Multiple predecessors make a front ambiguous. A first observable crossing
+is not proof of the physical initiation site. The distal count is over
+the step, not the 1.6 s terminal window. For a front entering a fork,
+distinguish failure to trace an uninterrupted sequence from no crossing
+at the end of a branch in the next 5 ms. Neither test uniquely identifies
+propagation in the presence of collisions or independent sources.
+
+[Distal dopamine axon initiation](https://doi.org/10.1126/science.abn0532)
+establishes that a local source is biologically possible, not that the
+activity here has that mechanism. [Axonal ATP measurements](https://elifesciences.org/articles/24241)
+are in mouse optic nerve, not a calibration of this simulated SNc arbor.
+
+### Multiscale memory and delayed credit
+
+This is a reduced experiment inspired by [Benna & Fusi](https://doi.org/10.1038/nn.4401)
+and [delayed reinforcement in striatum](https://doi.org/10.1038/s41467-017-00394-x).
+The five coordinates are signed changes relative to baseline, not measured
+abundances or a literal reproduction of the binary cascade model.
+
+* There are 16 cues (40 of 200 contacts active) and two populations of
+  200 sites each. Each cue has a value label and a separately assigned
+  correct action with all four combinations equally represented. Interleave
+  24 value observations, 12 forced left choices and 12 forced right choices
+  per cue. At a value trial give a burst for a positive label; at an action
+  trial give it only for a correct choice. The update receives only the
+  active sites, task, chosen sign and delivered burst. It never reads the
+  desired action. The shuffled control balances bursts separately within
+  cue, task and chosen side. No DA retains activity-dependent depression.
+* Present 256 or 2,048 further novel distractors with balanced outcomes.
+  Optional additional cortical events are uniformly timed within each 2 s
+  trial. Noise uses fresh 40-site patterns. The competing event activates
+  a different trained cue. Both are unreinforced but their tags remain
+  eligible. Spaced training uses twelve blocks of 64 trials starting a
+  day apart. Distractors immediately follow the final block.
+* A tag has sign s=+1 for value or right and -1 for left. At activation,
+  fast state x changes by `.04*(-s-x)`. All tags at a site contribute
+  `exp(-age/tau)` to mass M and s times this amount to signed sum E,
+  including previous trials. Traces expire during overnight gaps. At
+  reinforcement apply `.45*g*(E-M*x)/(1+M)` where `g=sent/(sent+300)`.
+  Two packets 50 ms apart count as one gate at the scheduled onset.
+  The chemical ledger follows both actual debits, DAT and bouton steps at
+  50 ms resolution. This event rule does not simulate the full four-spine
+  PKA cascade. Off-target credit is the fraction of the summed
+  `.45*g*M/(1+M)` assigned to tags other than the triggering event, even
+  if they overlap. It is not a behavioral error rate. Without DA this
+  fraction is undefined.
+* After each trial exchange signed content through phosphorylation, surface
+  AMPA, PSD scaffold, spine structure and latent organization. Capacities
+  are 1, 4, 16, 64, 256. Each adjacent difference relaxes by
+  `1-exp(-2/T)` in order from shallow to deep, conserving the
+  capacity-weighted sum at each exchange. T is 30, 600, 7200 or 86400 s.
+  The deepest state leaks with 28-day time constant. Quiet intervals apply
+  powers of this same transition without teaching. Single uses one directly
+  written state with a 900 s sink. Labile and Long AMPA keep two states
+  with 900 s and 28-day sinks respectively. Erase deep clears the last
+  three coordinates once after acquisition. It does not suppress later
+  transport. Read the surface state, not a sum of all pools.
+* Charge gross expected DOPAL and quinone adducts, terminal ATP and an
+  assumed active workload: per site per trial `16+2*depth+120*g`, 60 per
+  activation, 1,200 per unit absolute activation change or allocated gate.
+  These are operation equivalents. Terminal time and the energy ledger
+  advance only for active trials. Do not infer lifetime efficiency or an
+  effect of spacing on total maintenance from this budget.
+* For recognition, contrast the trained pattern with 31 fresh foils using
+  the sum of the two populations' `cosh(z)` scores as above. Report both
+  the contrastive lower-bound estimate and top-one hit rate, splitting
+  ties. This tests familiarity, not recovery of an arbitrary identity code.
+  For reward and action independently use 32 corrupted probes, lateral
+  mean subtraction and the same fixed-margin correction as above. A tied
+  score is a third response symbol and earns half credit. Report accuracy
+  as well as MI because reversing a decoder preserves MI. One output's
+  efficiency uses 16 times its corrected bits per cue divided by *both*
+  populations' active costs; do not add the two efficiencies. Use 0.01
+  weight resolution and repeat the storage readouts at 0.001. Neither is
+  an empirical estimate of biological noise.
 
 ## Memory selection
 

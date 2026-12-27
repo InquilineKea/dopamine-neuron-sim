@@ -25,14 +25,19 @@ function makeActiveChannels() {
       hcn: f.hcn, gA: 0, gL: 0, gT: 0, gM: 0, gKir: 0, gBK: 0 };
   }
 
-  function step(x, ais) {
+  // Optional half step for cable convergence checks. Preserve the original
+  // relaxation exactly over two steps at constant voltage.
+  const half = r => 1 - Math.sqrt(1 - r);
+  function step(x, ais, fine = false) {
     const y = x.gates, f = lookup(x.v);
-    y.m += ((ais ? f.ais : f.m) - y.m) * 0.7135;
-    y.h += (f.h - y.h) * f.hRate;
-    y.k += (f.k - y.k) * f.kRate;
-    y.a += (f.a - y.a) * 0.1175;
-    y.b += (f.b - y.b) * f.bRate;
-    y.l += (f.l - y.l) * 0.0645;
+    const nav = x.nav, sodium = nav ? lookup(x.v - nav.shift) : f;
+    const hRate = sodium.hRate * (nav?.speed ?? 1);
+    y.m += ((ais ? sodium.ais : sodium.m) - y.m) * (fine ? half(.7135) : .7135);
+    y.h += (sodium.h - y.h) * (fine ? half(hRate) : hRate);
+    y.k += (f.k - y.k) * (fine ? half(f.kRate) : f.kRate);
+    y.a += (f.a - y.a) * (fine ? half(.1175) : .1175);
+    y.b += (f.b - y.b) * (fine ? half(f.bRate) : f.bRate);
+    y.l += (f.l - y.l) * (fine ? half(.0645) : .0645);
     return f;
   }
 

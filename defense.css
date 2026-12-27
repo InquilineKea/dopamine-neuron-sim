@@ -211,6 +211,11 @@
 #benchmarksLab .defense-scroll :is(td,th):first-child { position: sticky; left: 0; background: #101e2d }
 #benchmarksLab .defense-scroll th:first-child { z-index: 1 }
 #benchmarksLab .storage-pair label { min-width: 0 }
+#benchRaster { position: static; height: auto; width: 100%; margin: 9px 0; background: #091421; border: 1px solid #2e4a5f; border-radius: 8px }
+#benchTrace button { padding: 0 8px; font-size: 12px }
+#benchTraceNote { border-left: 2px solid var(--gold); padding-left: 10px }
+#benchmarksLab .storage-pair { grid-template-columns: repeat(2,minmax(0,1fr)) }
+#benchmarksLab .storage-pair select { text-overflow: ellipsis }
 #renewalRows tr, #selectionRows tr { cursor: pointer }
 :is(#renewalRows,#selectionRows) tr:is(:hover,.chosen) { background: #173638; color: var(--green) }
 #renewalLab #renewalRows button, #selectionLab #selectionRows button { background: none; min-height: 22px; border: none; padding: 0 }

@@ -64,6 +64,8 @@
   <script defer src="interference-assay.js"></script>
   <script defer src="coincidence-assay.js"></script>
   <script defer src="braking-assay.js"></script>
+  <script defer src="propagation-assay.js"></script>
+  <script defer src="consolidation-assay.js"></script>
   <script defer src="benchmark-panel.js"></script>
   <script defer src="defense-panel.js"></script>
   <script defer src="cell-map.js"></script>
@@ -403,7 +405,7 @@
           <button class="assay" id="openMemory"><i data-icon="vesicle"></i><span>Synaptic memory<small>Follow learning for 24 hours</small></span><i data-icon="arrow"></i></button>
           <button class="assay" id="openRenewal"><i data-icon="branch"></i><span>Synaptic renewal<small>Track patterns through turnover</small></span><i data-icon="arrow"></i></button>
           <button class="assay" id="openSelection"><i data-icon="scope"></i><span>Memory selection<small>Keep, update or forget</small></span><i data-icon="arrow"></i></button>
-          <button class="assay" id="openBenchmarks"><i data-icon="scope"></i><span>Benchmarks<small>Interference, timing and SNc block</small></span><i data-icon="arrow"></i></button>
+          <button class="assay" id="openBenchmarks"><i data-icon="scope"></i><span>Benchmarks<small>Axon, timing and long-term memory</small></span><i data-icon="arrow"></i></button>
           <details id="otherTransport">
             <summary>Leak &amp; replenishment</summary>
             <div id="cycling"></div>
@@ -710,6 +712,9 @@
             <option value="interference">01 / Ongoing interference</option>
             <option value="coincidence">02 / Coincidence gate</option>
             <option value="braking">03 / SNc braking</option>
+            <option value="propagation">04 / Axon propagation</option>
+            <option value="consolidation">05 / Multiscale memory</option>
+            <option value="credit">06 / Eligibility under interference</option>
           </select></label>
           <div id="benchInputs"></div>
         </fieldset>
@@ -726,6 +731,18 @@
             <label>Chart<select id="benchMetric"></select></label>
           </div>
           <div class="renewal-scope" id="benchPlot"></div>
+          <div id="benchTrace" hidden>
+            <div class="row"><h3>Axon crossings</h3><button id="benchEvents">Events CSV</button><button id="benchSegments">Segments CSV</button></div>
+            <div class="storage-pair">
+              <label>Condition<select id="benchArm"></select></label>
+              <label>Time after step onset<select id="benchTime">
+                <option value="0">Full second</option><option value="1">First 50 ms</option>
+                <option value="2">475 to 525 ms</option><option value="3">Last 50 ms</option>
+              </select></label>
+            </div>
+            <canvas id="benchRaster" width="1400" height="360" role="img" aria-label="Axon crossing time by segment"></canvas>
+            <p id="benchTraceNote"></p>
+          </div>
           <div class="defense-scroll"><table><thead><tr id="benchHead"></tr></thead><tbody id="benchRows"></tbody></table></div>
           <p id="benchNote"></p>
         </div>

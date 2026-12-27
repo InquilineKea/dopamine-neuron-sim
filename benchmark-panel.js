@@ -1,7 +1,13 @@
 "use strict";
 
 const BenchmarkPanel=(()=>{
-  const seed=["seed","Seed",[187,523,719,919,1061,1301,1523,1747,2017,2243,2477,2879,3181]];
+  const seed=["seed","Seed",[187,523,719,919,1061,1301,1523,1747,2017,2243,2477,2879,3181,3433,3623,3851,4021,4253,4483,4621,4861,5101,5279,5521,5701]];
+  const streamInputs=[["delay","Reward lag (ms)",[600,100,1500]],["noise","Unrelated inputs per trial",[0,1,2]],
+    ["rival","Competing learned cue",["No","Yes"]],["spacing","Space training over 12 days",["No","Yes"]],
+    ["distractors","Distractors after training",[256,2048]],seed];
+  const channels={rewardAccuracy:"Reward accuracy",actionAccuracy:"Action accuracy",identityHit:"Identity / 32",
+    identityBound:"Pattern bound",rewardBits:"Reward bits",actionBits:"Action bits",rewardPerM:"Reward bits / M ATP",
+    actionPerM:"Action bits / M ATP",falseCredit:"Off-target credit",adducts:"Adducts",ATP:"Active ATP",DA:"DA"};
   const specs={
     interference:{
       title:"What survives interference?",caption:"200 synapses",
@@ -40,14 +46,52 @@ const BenchmarkPanel=(()=>{
         aisSpikes:"AIS spikes",arrivals:"Arrivals",linked:"Matched",minATP:"Min ATP (uM)",
         adducts:"Adducts",linkedAdducts:"Matched adducts",DA:"DA"},
       note:"Counts at soma and initial segment cover the injection. Arrivals cover all 1.6 s. Matched arrivals follow an initial-segment spike by at most 5 ms; this is a diagnostic, not proof of origin. The damage ranking can depend on this choice."
+    },
+    propagation:{
+      title:"Where did the spike start?",caption:"SNc axon",
+      inputs:[["current","Sustained step (pA)",[400,0,200,600]],["axonNa","Regional axon Na scale",[1,.8,1.2]],
+        ["mito","Local mitochondrial supply",[1,.5,2]],["refine","Split axon segments",["No","Yes"]],
+        ["fine","Use 0.05 ms steps",["No","Yes"]]],
+      plan:"A 1 s step drives the soma. Trace each crossing from one segment to the next. The fork adds a simulated collateral. Low supply fixes the mitochondrial scale at 0.15.",
+      route:[["Follow","Compare the axon initial segment (AIS), main tip and daughter branch."],
+        ["Interrupt","Cut the connection just beyond the AIS halfway through the step. Does the train persist?"],
+        ["Verify","Stimulate the isolated distal axon with ten brief current pulses as a positive control."]],
+      columns:{tipSpikes:"Tip spikes",initial:"AIS",soma:"Soma",fromAIS:"From AIS",localTip:"Other origin",
+        ambiguous:"Ambiguous",earlyThresholdLocal:"Other at -20 mV",back:"Toward AIS",afterTransit:"Final 490 ms",
+        atFork:"Into fork",sideSpikes:"Daughter",mainSilent:"Main silent",sideSilent:"Daughter silent",
+        pumpDemand:"Axon ATP demand",minLocal:"Min ATP (uM)",deficit:"Unpaid ATP",DA:"DA",adducts:"Adducts"},
+      note:"A star marks unpaid pump work: exclude those runs from physiological comparisons. Origins are inferred, not measured. Silent means no terminal crossing within 5 ms of an incoming front. DA counts every main-tip arrival during the 1.6 s record; the daughter is a propagation probe only."
+    },
+    consolidation:{
+      title:"What comes back after rest?",caption:"16 cues / 2 outputs",
+      inputs:[["tau","Eligibility lifetime (s)",[1,.15,.3,.6,2,4]],["dose","DA per packet",[150,75,300]],...streamInputs],
+      plan:"Compare seven storage and teaching conditions on the same trials. Inspect after training, after distractors or up to four weeks later. Rest advances only the synaptic state.",
+      route:[["Recognize","Identify a trained pattern among 31 foils, without reward labels."],
+        ["Predict","Read the expected outcome from a cue with 25% of contacts replaced."],
+        ["Act","Choose left or right on a separate task. A cue's best action is independent of its reward label."]],
+      columns:{...channels,fineReward:"Fine reward",fineAction:"Fine action",phospho:"Phospho",ampa:"Surface",
+        psd:"Scaffold",spine:"Structure",latent:"Latent",saturated:"Saturated"},
+      note:"Reward and action chance: 50%. Identity chance: 1 in 32. Fine readout rounds to 0.001 instead of 0.01. The five pools are mean absolute changes, not protein counts. Long AMPA assumes a 28-day sink. Erase deep clears the last three pools once, just after training."
+    },
+    credit:{
+      title:"Which activity gets credit?",caption:"6 windows / 3 doses",
+      inputs:streamInputs,
+      plan:"Compare all 18 combinations on matched histories. The displayed candidate requires at least half of credit on target, no more damage than the 150-molecule policy and above-chance reward accuracy.",
+      route:[["Tag","Every event leaves a decaying trace. Old traces can survive the next trial."],
+        ["Compete","Add unrelated patterns or another familiar cue near reward delivery."],
+        ["Score","Compare retained reward bits per million active ATP after interference."]],
+      columns:{rewardPerM:channels.rewardPerM,falseCredit:channels.falseCredit,...channels},
+      note:"Off-target credit is the share of the reinforcement gate assigned to other events, including earlier trials. This is a single-seed preview, not a validated optimum. ATP and damage exclude quiet maintenance."
     }
   };
-  let factory,worker,rows=[],mode;
+  let factory,worker,rows=[],mode,traces;
   const fmt=x=>x==null?"\u2014":String(+x.toPrecision(4));
   function configure() {
     mode=$("benchMode").value;
     const s=specs[mode];
     rows=[];
+    traces=null;
+    $("benchTrace").hidden=true;
     $("benchInputs").replaceChildren();
     for(const [key,label,values] of s.inputs) {
       const node=document.createElement("label"),input=document.createElement("select");
@@ -71,7 +115,26 @@ const BenchmarkPanel=(()=>{
   function slices() {
     const list=$("benchSlice");
     list.replaceChildren();
-    if(mode==="coincidence") {
+    if(mode==="propagation") {
+      list.add(new Option("All protocols","all"));
+      list.add(new Option("Funded only","funded"));
+      $("benchArm").replaceChildren();
+      traces.forEach(({row},j)=>$("benchArm").add(new Option(row.arm,j)));
+      $("benchTime").selectedIndex=0;
+      $("benchTrace").hidden=false;
+      raster();
+    } else if(mode==="consolidation") {
+      for(const stage of ConsolidationAssay.stages) list.add(new Option(stage,stage));
+      list.value="Interference";
+    } else if(mode==="credit") {
+      for(const dose of ConsolidationAssay.doses) list.add(new Option(`${dose} DA / packet`,dose));
+      const cap=rows.find(r=>r.dose===150).adducts;
+      const best=rows.filter(r=>r.falseCredit<=.5 && r.adducts<=cap && r.rewardAccuracy>.5 && r.rewardPerM>0)
+        .sort((a,b)=>b.rewardPerM-a.rewardPerM)[0];
+      list.value=best?.dose??150;
+      $("benchNote").textContent=(best?`Best eligible run: ${best.tau} s, ${best.dose} DA per packet. `:
+        "No tested setting met all three conditions. ")+specs.credit.note;
+    } else if(mode==="coincidence") {
       list.add(new Option("Timing curve","curve"));
       for(const d of CoincidenceAssay.delays) list.add(new Option(`DA at ${d} ms`,d));
     } else {
@@ -80,16 +143,51 @@ const BenchmarkPanel=(()=>{
       list.value=mode==="braking"?"Sustained":values.at(-1);
     }
   }
+  function raster() {
+    const {events,segments,row}=traces[+$("benchArm").value];
+    const [start,end]=[[0,1000],[0,50],[475,525],[950,1000]][+$("benchTime").value];
+    const canvas=$("benchRaster"),ctx=canvas.getContext("2d"),step=284/segments.length;
+    const x=t=>100+1240*(t-start)/(end-start);
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.font="25px monospace";
+    for(let i=0;i<=4;i++) {
+      const t=start+i*(end-start)/4;
+      ctx.fillStyle="#233849";
+      ctx.fillRect(x(t),15,2,290);
+      ctx.fillStyle="#acbecb";ctx.textAlign="center";
+      ctx.fillText(String(t),x(t),342);
+    }
+    ctx.textAlign="left";
+    ctx.fillText("AIS",8,38);
+    ctx.fillText(segments.at(-1).daughter?"Side":"Tip",8,302);
+    const side=segments.findIndex(s=>s.daughter);
+    if(side>0) {
+      ctx.fillText("Tip",8,16+step*side);
+      ctx.fillRect(100,16+step*side,1240,1);
+    }
+    for(const e of events) {
+      if(e.ms<start||e.ms>end) continue;
+      ctx.fillStyle=e.ambiguous?"#9eb1c0":e.from==null?"#ffb461":e.from>e.node?"#fa8291":"#66ead3";
+      ctx.fillRect(x(e.ms)-2,18+step*e.node,5,Math.max(3,step-1));
+    }
+    $("benchTraceNote").textContent=`${row.arm}: ${row.tipSpikes} main tip crossings. `+
+      (row.funded?"":"Unpaid ATP: diagnostic only. ")+
+      "Time in ms, one row per segment. Amber: first crossing. Teal: outward. Pink: inward. Gray: ambiguous.";
+    $("benchEvents").disabled=!events.length;
+  }
   function render() {
     const key=$("benchMetric").value,slice=$("benchSlice").value;
     const columns=specs[mode].columns;
-    const visible=rows.filter(r=>mode==="interference"?r.distractors===+slice:
+    const visible=rows.filter(r=>mode==="propagation"?slice==="all"||r.funded:
+      mode==="consolidation"?r.stage===slice:mode==="credit"?r.dose===+slice:mode==="interference"?r.distractors===+slice:
       mode==="braking"?r.schedule===slice:slice==="curve"?r.arm==="Eligibility":
         r.delay===+slice || (slice==="5000" && r.arm==="Eligibility" && r.delay===600));
-    const label=r=>slice==="curve"?`${r.delay} ms`:slice==="5000" && r.delay===600?"Paired 600 ms":r.arm;
-    const fmtCell=(r,k)=>k==="accuracy"?`${(r[k]*100).toFixed(1)}%`:fmt(r[k]);
+    const label=r=>mode==="credit"?`${r.tau} s`:r.funded===false?`${r.arm} *`:
+      slice==="curve"?`${r.delay} ms`:slice==="5000" && r.delay===600?"Paired 600 ms":r.arm;
+    const percent=k=>["accuracy","rewardAccuracy","actionAccuracy","fineReward","fineAction","falseCredit","identityHit","saturated"].includes(k);
+    const fmtCell=(r,k)=>percent(k)&&r[k]!=null?`${(r[k]*100).toFixed(1)}%`:fmt(r[k]);
     const values=visible.map(r=>r[key]??0);
-    const min=Math.min(0,...values),max=key==="accuracy"?1:Math.max(0,...values);
+    const min=Math.min(0,...values),max=percent(key)?1:Math.max(0,...values);
     const position=x=>100*(x-min)/(max-min||1);
     $("benchPlot").innerHTML=visible.map(r=>{
       const x=position(r[key]??0),zero=position(0);
@@ -114,7 +212,7 @@ const BenchmarkPanel=(()=>{
     const job={};
     for(const [key] of specs[mode].inputs) {
       const v=$("bench-"+key).value;
-      job[key]=key==="ablate"?v==="Yes":+v;
+      job[key]=["ablate","refine","fine"].includes(key)?v==="Yes":["rival","spacing"].includes(key)?+(v==="Yes"):+v;
     }
     $("benchFields").disabled=true;
     $("benchProgress").value=0;
@@ -131,12 +229,13 @@ const BenchmarkPanel=(()=>{
         if(worker!==active) return;
         if(data.error) return stop(data.error);
         if(data.progress!=null) { $("benchProgress").value=data.progress; return; }
+        traces=data.traces;
         rows=data.rows.map(row=>({...job,...row,synthetic:Anatomy.synthetic}));
         slices();
         render();
         $("benchIntro").hidden=true;
         $("benchResults").hidden=$("saveBench").disabled=false;
-        const anatomy=mode==="interference"?"":Anatomy.synthetic?" Generated anatomy.":" Reconstructed anatomy.";
+        const anatomy=["interference","credit","consolidation"].includes(mode)?"":Anatomy.synthetic?" Generated anatomy.":" Reconstructed anatomy.";
         stop(`${rows.length} rows complete.${anatomy}`);
         if(matchMedia("(max-width:840px)").matches)
           $("benchTitle").scrollIntoView({block:"start"});
@@ -151,6 +250,13 @@ const BenchmarkPanel=(()=>{
     $("benchMode").onchange=configure;
     $("benchInputs").onchange=()=>{ if(rows.length) $("benchStatus").textContent="Settings changed. Results show the previous run."; };
     $("benchMetric").onchange=$("benchSlice").onchange=render;
+    $("benchTime").onchange=$("benchArm").onchange=raster;
+    for(const part of ["Events","Segments"]) $("bench"+part).onclick=()=>{
+      const t=traces[+$("benchArm").value];
+      const {arm,current,refine,fine,axonNa,mito}=t.row;
+      const values=t[part.toLowerCase()].map(entry=>({arm,current,refine,fine,axonNa,mito,synthetic:Anatomy.synthetic,...entry}));
+      downloadCSV(DefenseAssay.csv(values),`Striatum-axon-${part}.csv`);
+    };
     $("runBench").onclick=run;
     $("saveBench").onclick=()=>downloadCSV(DefenseAssay.csv(rows),`Striatum-${mode}.csv`);
     configure();

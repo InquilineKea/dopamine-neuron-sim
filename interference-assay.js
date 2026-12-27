@@ -39,9 +39,10 @@ function makeInterferenceAssay(B,stream) {
     return {raw,bias,bits:raw-bias};
   }
 
-  function task({seed=187,patterns=16,trials=1000,overlap=0}={}) {
+  function task({seed=187,patterns=16,trials=1000,overlap=0,repeats=2*Math.floor(.4*trials/patterns)}={}) {
     if(!Number.isInteger(seed)||seed<0||seed>0xffffffff||![8,16,32,64].includes(patterns)||
-      !Number.isInteger(trials)||trials<1000||trials>10000||trials%4||![0,8,16].includes(overlap))
+      !Number.isInteger(trials)||trials<1000||trials>10000||trials%4||![0,8,16].includes(overlap)||
+      !Number.isInteger(repeats)||repeats<2||repeats%2||repeats*patterns>=trials)
       throw RangeError("Invalid interference design");
     const r=stream(seed,0,650),order=stream(seed,0,651),probe=stream(seed,0,652);
     const indices=shuffle(Array.from({length:size},(_,i)=>i),r);
@@ -56,7 +57,7 @@ function makeInterferenceAssay(B,stream) {
         .slice(0,active-overlap)));
       return {input,reward:i%2,tests,negatives};
     });
-    const repeats=2*Math.floor(.4*trials/patterns),training=patterns*repeats;
+    const training=patterns*repeats;
     const events=[];
     for(const cue of cues) for(let j=0;j<repeats;j++)
       events.push({input:cue.input,reward:cue.reward,shuffled:j%2});
