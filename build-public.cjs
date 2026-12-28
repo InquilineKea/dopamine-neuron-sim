@@ -62,6 +62,7 @@ function publicHTML() {
   replace(/<p>The MSN uses simulated contacts\..*<\/p>/,
     '<p>Protein coordinates and microscopy are experimental, not generated anatomy. See <a href="sources/evidence.md" target="_blank" rel="noopener">figure credits, licenses and structure sources</a>.</p>');
   replace("the D1 mouse reconstruction", "the simulated D1 MSN");
+  for (let i = 0; i < 2; i++) replace(/\s*<option value="1[18]">[^<]*MICrONS[^<]*<\/option>/, "");
   replace("Specimen data &amp; model limits", "Sources &amp; model limits");
   assert(!/Feb27n|WT-P270|ModelDB|traces\.js|nigra-trace/i.test(html));
   return html;
@@ -75,9 +76,10 @@ function build() {
   const html = publicHTML();
   // Include H01-derived dimensions only. Never copy the research data script.
   const data = JSON.parse(read("sources/pathway-data.js").toString().match(/^const PathwayData = (.*);$/m)[1]);
-  const allowed = ["lean", "lab", "geometry", "rates", "initial", "basis", "h01"];
+  const allowed = ["lean", "lab", "geometry", "rates", "initial", "basis", "density", "h01"];
+  data.density = { h01: data.density.h01 };
   const extract = JSON.stringify(Object.fromEntries(allowed.map(key => [key, data[key]])));
-  assert.equal(hash(extract), "4505e26cadc53262ce88f639240f33df7024dc49cf9f0b5b11badeeede77a37c");
+  assert.equal(hash(extract), "c57c9089b5cfd9d4baa4695b269f4325b55dd7982fb913ef95bd455d49528c07");
   files.set("sources/pathway-data.js", Buffer.from(`const PathwayData = ${extract};\n`));
   files.set("sources/pathway.md", read("sources/pathway.md"));
   files.set("index.html", Buffer.from(html));

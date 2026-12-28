@@ -24,7 +24,7 @@ it never adds its release to a legacy dopamine floor.
   TH/pterin derivative stoichiometry. The reported pool identity regroups
   terms, not actual derivatives. The positive-rate step result does not
   cover zero rates, the full continuous flow or this split integrator.
-* [Dopamine Lab, befc658](https://github.com/InquilineKea/dopamine-lab/tree/befc658245b2d9b208db178d16963587fa6d6e1f/src):
+* [Dopamine Lab, f9fb5a6](https://github.com/InquilineKea/dopamine-lab/tree/f9fb5a65a58ab015333351cb2057f279b7af450d/src):
   transport anchors, damage routes and reduced signaling. This is not a
   reproduction of its whole spatial neuron or long pairing protocol.
   [Rice & Cragg 2008](https://pmc.ncbi.nlm.nih.gov/articles/PMC2879278/)
@@ -243,7 +243,7 @@ not an EPSC or a validated measure of learning.
 
 ## Geometry and redistribution
 
-[Spine neck tortuosity, 8699886](https://github.com/InquilineKea/spine-neck-tortuosity/tree/8699886f1ffc158e135e22d46674de12946241ab)
+[Spine neck tortuosity, e861486](https://github.com/InquilineKea/spine-neck-tortuosity/tree/e861486f08baed8663dcb1c02dab3a841cc199c2)
 via the Lab's derived spine table. H01: Shapson-Coe et al.,
 [Science 2024](https://doi.org/10.1126/science.adk4858),
 [H01 release](https://h01-release.storage.googleapis.com/landing.html),
@@ -1533,7 +1533,21 @@ not information about reward or demonstrated reinforcement in vivo.
 `target-field.js` uses a rectangular lattice of 41 x 17 x 15 voxels, each
 100 nm on a side. The wide control adds five cells on every outer face.
 A shaft, spines with necks and heads, an axon and four swellings exclude
-volume. The centers are spaced 1 um apart. Optional astrocytic sheets
+volume. The centers are spaced 1 um apart by default. **Spine spacing**
+(under Particles, sites & controls) widens the lattice to 1.1, 1.7, 1.8 or 3.1 um,
+which is 1 / (spines per um of dendrite) rounded to the 100 nm grid:
+0.892 (MICrONS mouse visual cortex) and 0.601 (H01 human temporal
+cortex), mean of 12 cells each, and 0.546 and 0.321 when protrusions cut
+by the counting box are left out. These are counts by
+spine-neck-tortuosity on cortical cells of unchecked type, with 95%
+intervals 0.65-1.17 and 0.39-0.80; they are not striatal MSN densities,
+and evenly spaced spines in a row are an assumption. Receptors per spine
+and the total DAT count stay fixed, so DAT per um of axon falls as the
+spacing grows. At 2,048 decisions with glial channels and other defaults,
+off-target bindings per decision fall from 0.29 (1.0 um) to 0.23, 0.086,
+0.075 and 0.013, while decoder accuracy stays at 0.34 (0.335-0.345;
+chance 0.25): with about one target binding per decision, too few
+molecules bind for the decoder to use the cleaner field. Optional astrocytic sheets
 and perforated fingers restrict paths without moving the sites. These
 fixed barriers have no glial metabolism. The depth slider shows an actual
 slice. The walk viewer connects XY locations at *all* depths; it can

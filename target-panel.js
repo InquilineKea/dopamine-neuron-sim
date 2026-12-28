@@ -38,7 +38,7 @@ const TargetPanel=(()=>{
       if(p?.r) parts.push(`<circle cx="${cx}" cy="${cy}" r="${Math.min(6,2.6+Math.sqrt(p.r))}" fill="#6effc0"><title>${p.r} receptors</title></circle>`);
       if(p?.dat) parts.push(`<rect x="${cx-3}" y="${cy-3}" width="6" height="6" fill="#fff4c6"><title>${p.dat} DAT</title></rect>`);
     }
-    for(const [i,c] of F.centers.entries()) {
+    for(const [i,c] of g.centers.entries()) {
       const center=x(c)+7;
       if(z===7) parts.push(`<path d="M${center-6} ${y(10)}h12l-6 10Z" fill="#ffb461" stroke="#472a1e"><title>Pore ${i+1}</title></path>`);
       parts.push(`<text x="${center}" y="${h-11}" text-anchor="middle">S${i+1}</text>`);
@@ -47,7 +47,7 @@ const TargetPanel=(()=>{
     const o=selected;
     $("targetHint").textContent=`${o.geometry==="open"?"No glial walls":"Glial channels"} / ${o.layout} / ${o.profile} / `+
       `${g.receptors/4} receptors per spine / ${g.datCount} DAT / ${o.sharp?"sharp":"broad"} / ${o.dose} DA. `+
-      "Spine spacing: 1 um. Markers show membrane patches, not individual copies.";
+      `Spine spacing: ${fmt(g.spacing/10)} um${g.spacing===10?"":" (1 / measured cortical spines per um, not striatal)"}. Markers show membrane patches, not individual copies.`;
   }
   function setMap(o) {
     selected=o; grid=F.geometry(o);
@@ -95,10 +95,10 @@ const TargetPanel=(()=>{
     $("targetJumpLabel").textContent=`${i} / ${path.length-1}`;
     $("targetPosition").textContent=`${fmt(p.ms)} ms / ${p.action} / voxel (${p.x}, ${p.y}, ${p.z}). `+
       "XY projection through all depths. Each grid step is 100 nm.";
-    const scale=12,pad=(grid.nx-41)/2;
+    const scale=12,pad=grid.pad;
     const x=v=>(v.x+pad+1)*scale,y=v=>(16+pad+1-v.y)*scale;
     const points=path.slice(0,i+1).map(v=>`${x(v)},${y(v)}`).join(" ");
-    const guides=F.centers.map((cx,j)=>`<text x="${x({x:cx})}" y="${(grid.ny+1)*scale}" text-anchor="middle">S${j+1}</text>`).join("");
+    const guides=grid.centers.map((cx,j)=>`<text x="${x({x:cx})}" y="${(grid.ny+1)*scale}" text-anchor="middle">S${j+1}</text>`).join("");
     $("targetProjection").innerHTML=`<svg viewBox="0 0 ${(grid.nx+1)*scale} ${(grid.ny+2)*scale}" role="img" aria-label="Dopamine walk, XY projection">
       <defs><pattern id="targetDots" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 0H12V12" fill="none" stroke="#315267"/></pattern></defs>
       <rect width="100%" height="100%" fill="url(#targetDots)"/>

@@ -7,12 +7,14 @@ function makeTargetField(B,W,stream) {
   const profiles={mixed:[32,12,4,4,8],D1:[60,0,0,0,0],D2:[0,60,0,0,0]};
 
   function geometry(o) {
-    const pad=o.wide?5:0,nx=41+2*pad,ny=17+2*pad,nz=15+2*pad,n=nx*ny*nz;
+    // Spine spacing in 100 nm voxels. 10 is the original 1 um; other values are 1 / measured spines per um (PathwayData.density).
+    const s=o.spacing??10,centers=[0,1,2,3].map(j=>Math.floor(s/2)+j*s),span=4*s;
+    const pad=o.wide?5:0,nx=span+1+2*pad,ny=17+2*pad,nz=15+2*pad,n=nx*ny*nz;
     const at=(x,y,z)=>((z+pad)*ny+y+pad)*nx+x+pad;
     const coord=i=>[i%nx-pad,Math.floor(i/nx)%ny-pad,Math.floor(i/(nx*ny))-pad];
     const tissue=new Uint8Array(n),sleeve=new Uint8Array(n),moves=new Int32Array(6*n),rate=new Float64Array(n);
     const release=centers.map(x=>at(x,10,7)),patches=centers.map(()=>[]),axon=[],bridge=[];
-    function nearest(x) { return Math.min(3,Math.max(0,Math.floor(x/10))); }
+    function nearest(x) { return Math.min(3,Math.max(0,Math.floor(x/s))); }
     for(let i=0;i<n;i++) {
       const [x,y,z]=coord(i),u=x-centers[nearest(x)],r=u*u+(z-7)**2;
       if((y-1)**2+(z-7)**2<=5) tissue[i]=1;
@@ -23,9 +25,9 @@ function makeTargetField(B,W,stream) {
       if(!tissue[i]) {
         // Two sheets leave an irregular corridor around the axon. The
         // interspine fingers stop short of its transporter-bearing surface.
-        const wall=x>=9 && x<=31 && Math.abs(u)>=4 && y>=3 && y<=9 &&
+        const wall=x>=s-1 && x<=3*s+1 && Math.abs(u)>=4 && y>=3 && y<=9 &&
           Math.abs(z-7)<=3 && !(y===8 && z===7);
-        const sheet=x>=0 && x<=40 && y>=3 && y<=12 &&
+        const sheet=x>=0 && x<=span && y>=3 && y<=12 &&
           (z===3+(u===0?0:1) || z===11-(Math.abs(u)>2?1:0));
         if(wall || sheet) {
           sleeve[i]=1;
@@ -36,7 +38,7 @@ function makeTargetField(B,W,stream) {
     const axes=[1,-1,nx,-nx,nx*ny,-nx*ny];
     for(let i=0;i<n;i++) if(!tissue[i]) {
       const [x,y,z]=coord(i),j=nearest(x);
-      const edges=[x===40+pad,x===-pad,y===16+pad,y===-pad,z===14+pad,z===-pad];
+      const edges=[x===span+pad,x===-pad,y===16+pad,y===-pad,z===14+pad,z===-pad];
       let head=false,terminal=false;
       for(let k=0;k<6;k++) {
         const dest=i+axes[k];
@@ -48,9 +50,9 @@ function makeTargetField(B,W,stream) {
       }
       // Keep identical membrane patches when the glial walls are removed.
       if(head && !sleeve[i]) patches[j].push(i);
-      if(terminal && !sleeve[i] && x>=0 && x<=40) {
+      if(terminal && !sleeve[i] && x>=0 && x<=span) {
         axon.push(i);
-        if(x>=8 && x<=32 && Math.abs(x-centers[j])>=3 && y<=13) bridge.push(i);
+        if(x>=s-2 && x<=3*s+2 && Math.abs(x-centers[j])>=3 && y<=13) bridge.push(i);
       }
     }
     const sites=[],local=[],types=W.receptors(1),counts=profiles[o.profile];
@@ -89,7 +91,7 @@ function makeTargetField(B,W,stream) {
     const datCount=o.transporters*(o.dat==="double"?2:1);
     for(let i=0;i<datCount;i++) put(datPatches[Math.floor((i+.5)*datPatches.length/datCount)],-1,5);
     for(let i=0;i<n;i++) rate[i]+=hop;
-    return {tissue,coord,at,nx,ny,nz,release,moves,rate,hop,sites,local,types,receptors,datCount};
+    return {tissue,coord,at,nx,ny,nz,pad,centers,spacing:s,release,moves,rate,hop,sites,local,types,receptors,datCount};
   }
 
   function templates() {

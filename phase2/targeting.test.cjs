@@ -147,3 +147,25 @@ test("tracking a single particle reproduces every collision without changing the
     }
   }
 });
+
+test("measured spine spacings come from the cortical densities and move only the distance between spines",()=>{
+  const D=require("../sources/pathway-data.js").density;
+  const measured=[D.microns.perUm,D.h01.perUm,D.microns.uncut,D.h01.uncut].map(d=>Math.round(10/d));
+  assert.deepEqual(measured,[11,17,18,31]);
+  assert.throws(()=>A.settings({spacing:12}),RangeError);
+  const base=F.geometry(A.settings());
+  assert.deepEqual([base.nx,base.spacing,base.centers],[41,10,F.centers]);
+  const count=(g,j)=>F.species.map((_,k)=>g.sites.filter(s=>s.spine===j && s.type===k).length);
+  for(const spacing of measured) for(const geometry of ["open","sleeves"]) {
+    const g=F.geometry(A.settings({spacing,geometry}));
+    assert.deepEqual([g.nx,g.datCount,g.receptors],[4*spacing+1,base.datCount,base.receptors]);
+    for(let j=0;j<4;j++) {
+      assert.deepEqual(count(g,j),count(base,j));
+      assert.deepEqual(g.coord(g.release[j]),[g.centers[j],10,7]);
+      assert.equal(g.tissue[g.release[j]],0);
+      if(j) assert.equal(g.centers[j]-g.centers[j-1],spacing);
+    }
+  }
+  const off=spacing=>A.run({spacing,geometry:"sleeves",trials:256}).summary.offBinds;
+  assert(off(31)<off(17) && off(17)<off(10));
+});

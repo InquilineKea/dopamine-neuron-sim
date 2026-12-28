@@ -3,12 +3,12 @@
 function makeTargetAssay(B,F,stream) {
   const defaults={seed:187,trials:512,dose:300,profile:"mixed",copies:1,bath:.0102,
     geometry:"open",layout:"diffuse",dat:"uniform",transporters:1600,datOn:1,turnover:1.5,
-    diffusion:310,heteromer:0,sharp:true,wide:false,linked:true,repeats:1,readout:"level"};
+    diffusion:310,heteromer:0,sharp:true,wide:false,linked:true,repeats:1,readout:"level",spacing:10};
   const choices={geometry:["open","sleeves"],layout:["diffuse","aligned","offset","cap","side"],
     profile:Object.keys(F.profiles),dat:["uniform","bridge","double"],copies:[1,2,4],
     repeats:[1,4],diffusion:[155,310,620],bath:[0,.0102,.025],heteromer:[0,.5,1],
     datOn:[1,10,50],turnover:[1.5,10],sharp:[true,false],wide:[true,false],linked:[true,false],
-    readout:["level","change","prior100","prior500"]};
+    readout:["level","change","prior100","prior500"],spacing:[10,11,17,18,31]};
   function settings(options={}) {
     const o=Object.fromEntries(Object.keys(defaults).map(k=>[k,options[k]??defaults[k]]));
     for(const [key,values] of Object.entries(choices))
