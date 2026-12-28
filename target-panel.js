@@ -23,7 +23,7 @@ const TargetPanel=(()=>{
     const z=+$("targetDepth").value,g=grid;
     fill($("targetDepth"));
     $("targetDepthLabel").textContent=`${((z-7)*F.dx).toFixed(1)} um`;
-    const pad=(g.nx-41)/2,scale=14,x=v=>(v+pad)*scale+9,y=v=>(16+pad-v)*scale+8;
+    const pad=g.pad,scale=14,x=v=>(v+pad)*scale+9,y=v=>(16+pad-v)*scale+8;
     const w=g.nx*scale+18,h=g.ny*scale+48;
     const parts=[],patches=new Map();
     for(const s of g.sites) {
@@ -31,7 +31,7 @@ const TargetPanel=(()=>{
       p[s.type===5?"dat":"r"]++;
       patches.set(s.node,p);
     }
-    for(let j=-pad;j<=16+pad;j++) for(let i=-pad;i<=40+pad;i++) {
+    for(let j=-pad;j<=16+pad;j++) for(let i=-pad;i<g.nx-pad;i++) {
       const n=g.at(i,j,z),k=g.tissue[n],p=patches.get(n),cx=x(i)+7,cy=y(j)+7;
       if(k) parts.push(`<rect x="${x(i)}" y="${y(j)}" width="14" height="14" fill="${colors[k]}"><title>${F.classes[k]}</title></rect>`);
       else parts.push(`<circle cx="${cx}" cy="${cy}" r=".9" fill="#3c566a"/>`);
