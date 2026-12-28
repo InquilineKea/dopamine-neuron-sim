@@ -987,3 +987,7 @@ See [source notes](sources/evidence.md) for study details and comparisons.
 [^7]: [Yagishita et al., 2014](https://doi.org/10.1126/science.1255514), [D2 discrimination learning](https://doi.org/10.1038/s41586-020-2115-1) and [timing models](https://doi.org/10.1371/journal.pcbi.1008078).
 [^8]: [Spine changes in aging](https://pmc.ncbi.nlm.nih.gov/articles/PMC3654095/) and [Day et al., 2006](https://doi.org/10.1038/nn1632).
 [^9]: [SLC18 vesicular transporters, section 3.1](https://pmc.ncbi.nlm.nih.gov/articles/PMC3727660/) and [transporter expression and quantal size](https://www.jneurosci.org/content/20/19/7297).
+
+### Guided reviewer entry
+
+The top experiment dock opens the existing circuit, VMAT2, and NQO1 workspaces and runs the corresponding documented controls only when clicked. See [guided experiments and model-evidence boundaries](review-guide.html), with separate companion [dopamine redox chemistry](https://inquilinekea.github.io/dopamine-redox-chemistry/) and [NQO1 structural rescue atlas](https://inquilinekea.github.io/nqo1-molecular-rescue-atlas-public/). The public pages distinguish models from reference anatomy and actual biochemical measurements.
