@@ -118,7 +118,10 @@ See [retention results](phase2/README.md#synaptic-memory) and
 Open **Terminal defenses -> Targeting**, **VMAT2 -> Synapse targeting**
 or `index.html#targeting`. The default five arms compare glial channels,
 receptor alignment and waveform at a fixed released dose. All four spines
-are equally eligible. The decoder receives only the two strongest receptor
+are equally eligible and 1 um apart; **Spine spacing** under Particles, sites &
+controls offers 1.1, 1.7, 1.8 and 3.1 um instead, from spines per um
+counted in cortical electron-microscopy volumes (not striatal; see
+`sources/pathway.md`). The decoder receives only the two strongest receptor
 pathway locations, never the source, molecule labels or intended spine.
 
 Try **Absolute vs baseline change** to compare observers on identical

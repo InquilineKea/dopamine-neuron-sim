@@ -1043,6 +1043,9 @@
             <label>Receptors per spine<select id="target-copies"><option value="1">60</option><option value="2">120</option><option value="4">240</option></select></label>
             <label>Paired D1-D2 attenuation<select id="target-heteromer"><option value="0">Off</option>
               <option value=".5">50%</option><option value="1">100%</option></select></label>
+            <label title="Centre-to-centre distance between the four spines. Options other than 1.0 um are 1 / (spines per um of dendrite) counted in cortical electron-microscopy volumes by spine-neck-tortuosity; cortical cells of unchecked type, not striatal MSNs.">Spine spacing<select id="target-spacing"><option value="10">1.0 &micro;m (original)</option>
+              <option value="11">1.1 &micro;m / MICrONS mouse cortex, 0.89 per &micro;m</option><option value="17">1.7 &micro;m / H01 human cortex, 0.60 per &micro;m</option>
+              <option value="18">1.8 &micro;m / MICrONS, cut protrusions left out, 0.55 per &micro;m</option><option value="31">3.1 &micro;m / H01, cut protrusions left out, 0.32 per &micro;m</option></select></label>
             <label>Ambient DA<select id="target-bath"><option value=".0102">10.2 nM</option><option value="0">None</option><option value=".025">25 nM</option></select></label>
             <label>DAT copies before scaling<select id="target-transporters"><option>0</option>
               <option>400</option><option selected>1600</option><option>6400</option></select></label>
