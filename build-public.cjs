@@ -41,8 +41,8 @@ function publicHTML() {
     assert.notEqual(next, html, `Public template changed: ${pattern}`);
     html = next;
   }
-  replace(/<title>.*<\/title>/, `<title>SNc&ndash;MSN Dopamine Simulator | Circuit, vesicles and redox</title>`);
-  replace(/<meta property="og:title"[^>]+>/, '<meta property="og:title" content="SNc–MSN Dopamine Simulator | Circuit, vesicles and redox">');
+  replace(/<title>.*<\/title>/, `<title>Spike to Spine | One dopamine neuron talks to a striatal cell</title>`);
+  replace(/<meta property="og:title"[^>]+>/, '<meta property="og:title" content="Spike to Spine | One dopamine neuron talks to a striatal cell">');
   replace(/<link rel="canonical"[^>]+>/, '<link rel="canonical" href="https://inquilinekea.github.io/snc-msn-dopamine-simulator/">');
   replace(/<meta property="og:url"[^>]+>/, '<meta property="og:url" content="https://inquilinekea.github.io/snc-msn-dopamine-simulator/">');
   replace(/<meta property="og:image" [^>]+>/, '<meta property="og:image" content="https://inquilinekea.github.io/snc-msn-dopamine-simulator/preview.jpg">');
@@ -116,7 +116,10 @@ function build() {
     files.set("sources/" + file, data);
   }
   files.set(".nojekyll", Buffer.alloc(0));
-  files.set("README.md", Buffer.from(`# SNc-MSN Dopamine Simulator
+  files.set("README.md", Buffer.from(`# Spike to Spine
+
+Fire one dopamine neuron and follow the signal to a single spine on the striatal
+cell it talks to. Formerly the SNc-MSN Dopamine Simulator.
 
 [Launch the simulator](https://inquilinekea.github.io/${project}/) or open index.html locally.
 

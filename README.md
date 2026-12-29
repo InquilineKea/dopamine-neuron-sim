@@ -1,4 +1,7 @@
-# Dopamine Neuron Sim
+# Traced Neurons
+
+Dopamine signaling on cell shapes traced from real neurons. Formerly Dopamine
+Neuron Sim.
 
 `dopamine-neuron-sim` models dopamine signaling in a mouse striatal medium
 spiny neuron (MSN) or a layer III prefrontal pyramidal cell. Stimulate a
@@ -6,7 +9,7 @@ dendrite, follow the voltage to the soma, or compare a molecular intervention
 against a matched control. In **SNc -> MSN** a second reconstructed neuron
 drives the dopamine terminal with propagated spikes.
 
-[Launch the live demo](https://inquilinekea.github.io/snc-msn-dopamine-simulator/)
+[Launch Spike to Spine](https://inquilinekea.github.io/snc-msn-dopamine-simulator/)
 to explore the circuit with generated neuron shapes. Use this repository
 for the reconstructed cells, research experiments and archived results.
 
@@ -990,4 +993,4 @@ See [source notes](sources/evidence.md) for study details and comparisons.
 
 ### Guided reviewer entry
 
-The top experiment dock opens the existing circuit, VMAT2, and NQO1 workspaces and runs the corresponding documented controls only when clicked. See [guided experiments and model-evidence boundaries](review-guide.html), with separate companion [dopamine redox chemistry](https://inquilinekea.github.io/dopamine-redox-chemistry/) and [NQO1 structural rescue atlas](https://inquilinekea.github.io/nqo1-molecular-rescue-atlas-public/). The public pages distinguish models from reference anatomy and actual biochemical measurements.
+The top experiment dock opens the existing circuit, VMAT2, and NQO1 workspaces and runs the corresponding documented controls only when clicked. See [guided experiments and model-evidence boundaries](review-guide.html), with separate companion [After the Catch](https://inquilinekea.github.io/dopamine-redox-chemistry/) (dopamine redox chemistry) and [NQO1 structural rescue atlas](https://inquilinekea.github.io/nqo1-molecular-rescue-atlas-public/). The public pages distinguish models from reference anatomy and actual biochemical measurements.

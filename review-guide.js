@@ -33,6 +33,12 @@
     }
     sync();
   });
+  // Experiments that only this reconstructed-cell edition carries.
+  for(const b of dock.querySelectorAll("[data-lab]")) b.addEventListener("click",()=>{
+    if(workspace!=="cell")switchWorkspace("cell");
+    tab("circuit");
+    DefensePanel.open(b.dataset.lab);
+  });
   run.addEventListener("click",()=>{
     const key=current();
     if(key==="circuit")stimulate("burst");
