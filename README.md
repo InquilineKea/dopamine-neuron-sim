@@ -1,5 +1,7 @@
 # Traced Neurons
 
+[**Open Traced Neurons**](https://inquilinekea.github.io/dopamine-neuron-sim/)
+
 Dopamine signaling on cell shapes traced from real neurons. Formerly Dopamine
 Neuron Sim.
 
