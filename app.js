@@ -358,7 +358,23 @@ function meters() {
 const capacity = 10000;
 const recording = new Array(capacity);
 let localV;
-let length = 0;
+let length = 0, parameterEpoch = 0, parameterSignature = null, parameterSnapshot = null;
+function resetRecording() {
+  length = parameterEpoch = 0;
+  parameterSignature = parameterSnapshot = null;
+  recording.fill(undefined);
+}
+function recordingSettings(p) {
+  // The model's parameters are primitives. Keep one immutable snapshot per
+  // consecutive settings epoch; rows hold a reference, bounded by the ring.
+  const signature = JSON.stringify(p);
+  if (signature !== parameterSignature) {
+    parameterSignature = signature;
+    parameterSnapshot = Object.freeze({...p});
+    parameterEpoch++;
+  }
+  return parameterSnapshot;
+}
 function advance(ms, protocol = null, bias = sim.p.current, background = true, playback = false) {
   if (!playback) Acceleration.flush();
   const parallel = playback && sim.snc && Acceleration.state.live !== "cpu";
@@ -368,14 +384,14 @@ function advance(ms, protocol = null, bias = sim.p.current, background = true, p
     const peak = M.tick(sim, !protocol && background, current, protocol?.sample,
       parallel ? Acceleration.dispatch : null);
     if (parallel && Acceleration.waiting()) {
-      Acceleration.onCommit(() => record(peak, current, protocol));
+      Acceleration.onCommit(() => record(peak, current, protocol, !protocol && background, playback));
       return i + 1;
     }
-    record(peak, current, protocol);
+    record(peak, current, protocol, !protocol && background, playback);
   }
   return ms;
 }
-function record(peak, current, protocol) {
+function record(peak, current, protocol, background, playback) {
     const { time, t, c, m, spikes, s, p } = sim;
     const fill = M.filling(t);
     const index = time % capacity;
@@ -397,7 +413,11 @@ function record(peak, current, protocol) {
         sodium: n.sodium, iNa: n.iNa, iK: n.iK, iCa: n.iCa, syn: n.syn, pump: n.pump
       })) } });
     recording[time % capacity] = {
-      time_ms: time, specimen: c.sample ? Anatomy.geometry(c.sample).name : "reference", soma_mV: peak > 0 ? peak : c.v, first_dendrite_mV: c.dend,
+      time_ms: time, parameter_epoch: (recordingSettings(p), parameterEpoch), _settings: parameterSnapshot,
+      probe_id: map.probe, contact_index: map.contact, rng_state_after_step: sim.seed,
+      burst_remaining_ms_after_step: sim.burst, dip_remaining_ms_after_step: sim.dip,
+      background_enabled: !!background, recording_mode: protocol ? protocol.kind : playback ? "live" : "batch/warmup",
+      specimen: c.sample ? Anatomy.geometry(c.sample).name : "reference", soma_mV: peak > 0 ? peak : c.v, first_dendrite_mV: c.dend,
       probe: probe.name, probe_mV: localV[map.probe][index], AIS_mV: localV[1][index], bouton_mV: localV[3][index],
       probe_Ca: probe.ca, probe_ATP: probe.atp, probe_ER: probe.er, probe_mito_Ca: probe.mito,
       probe_Na_load: probe.sodium, cell_ATP: c.atp, nuclear_Ca: c.nuclear, transcript: c.transcript,
@@ -636,7 +656,7 @@ function load(type, preset, sample = $("sample").value) {
     $("singleSpine").value = map.contact;
   }
   localV = sim.c.nodes.map(() => new Float32Array(capacity));
-  length = 0;
+  resetRecording();
   advance(sample ? 200 : 2000);
   $("preset").value = preset;
   $("cellLabel").textContent = sample && Anatomy.synthetic ? `${sim.p.type} \u00b7 Simulated anatomy` :
@@ -815,17 +835,31 @@ function assay() {
   modal("results", "Current clamp");
 }
 
+// Produce a rectangular CSV with exact numeric precision and the settings
+// of every recorded sample, not merely the final settings at export.
+function csvCell(value) {
+  if (value == null || (typeof value === "number" && !Number.isFinite(value))) return "";
+  let str = String(value);
+  if (typeof value === "string" && /^[\s]*[=+@\-]/.test(str)) str = "'" + str;
+  return /[",\r\n]/.test(str) ? '"' + str.replace(/"/g, '""') + '"' : str;
+}
+function recordingCSV(samples) {
+  const keys = [...new Set(samples.flatMap(r => Object.keys(r).filter(k => k !== "_settings")))];
+  const parameters = [...new Set(samples.flatMap(r => Object.keys(r._settings)))];
+  const header = [...keys, ...parameters.map(k => "setting_" + k)].map(csvCell).join(",");
+  return [header, ...samples.map(r => [...keys.map(k => r[k]), ...parameters.map(k => r._settings[k])].map(csvCell).join(","))].join("\r\n");
+}
 function exportCSV() {
   Acceleration.flush();
   if (!length) return notice("Run the simulation to record new samples.");
-  const keys = Object.keys(recording[sim.time % capacity]);
-  const rows = [keys.join(",")];
+  const samples = [];
   for (let t = sim.time - length + 1; t <= sim.time; t++) {
-    rows.push(Object.values(recording[t % capacity]).map(n => typeof n === "number" ? +n.toFixed(5) : n).join(","));
+    const row = recording[t % capacity];
+    if (!row || row.time_ms !== t) return notice("Recording boundary changed; run a fresh experiment before exporting.");
+    samples.push(row);
   }
-  rows.push("", "parameter_at_export,value", ...Object.entries(sim.p).map(pair => pair.join(",")));
   const cell = Anatomy.synthetic ? `simulated-${sim.p.type}` : sim.p.sample === "l3" ? "Feb27n" : sim.p.type;
-  downloadCSV(rows.join("\r\n"), `Striatum-${cell}-${sim.time}ms.csv`);
+  downloadCSV(recordingCSV(samples), `Striatum-${cell}-${sim.time}ms.csv`);
 }
 function downloadCSV(text, filename) {
   const link = document.createElement("a");
@@ -1092,7 +1126,8 @@ all("[data-blocks]").forEach(b => b.onclick = () => {
 $("cue").onchange = () => { sim.p.cue = $("cue").value; $("preset").value = "custom"; };
 $("condition").onclick = () => {
   M.condition(sim, 60);
-  sim.time = length = 0;
+  sim.time = 0;
+  resetRecording();
   render();
   notice("Terminal advanced 60 s. A new recording starts at rest.");
 };
@@ -1120,6 +1155,12 @@ $("notes").onclick = () => modal("guide", "Model notes & sources");
 $("pairedTrials").onclick = () => TrialPanel.open();
 $("close").onclick = () => $("modal").close();
 $("export").onclick = exportCSV;
+$("export").title = "Export last 10,000 samples with the parameter epoch, actual settings, probe and RNG state per sample (CSV; not executable replay)";
+for (const paragraph of $("guide").querySelectorAll("p")) {
+  if (paragraph.textContent.includes("Export includes the last 10 s available and the current settings.")) {
+    paragraph.textContent = paragraph.textContent.replace("Export includes the last 10 s available and the current settings.", "CSV exports the last 10 s of available one-millisecond samples. Every row carries its parameter epoch, settings, probe/contact, post-step random state and burst/dip state. This is an audit recording, not a complete executable checkpoint.");
+  }
+}
 $("assay").onclick = () => { endCapture(); assay(); };
 $("terminalButton").onclick = () => tab($("terminalMap").hidden ? "vesicles" : "inputs");
 $("openLoading").onclick = () => tab("vesicles");
