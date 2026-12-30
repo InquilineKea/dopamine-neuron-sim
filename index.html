@@ -99,7 +99,7 @@
   <script defer src="trial-panel.js"></script>
   <script defer src="circuit-panel.js"></script>
   <script defer src="pulse-panel.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="app.js?v=recording-epochs-20261230"></script>
   <script defer src="review-guide.js?v=2"></script>
 </head>
 <body>
@@ -1767,7 +1767,7 @@
         <li>Choose <b>D2</b>, open <b>Signals</b>, and raise A2A&ndash;D2&ndash;mGlu5 coupling. Compare Gi/o and cAMP with and without cortical drive. Reduce DAT under <b>Proteins</b> and advance the terminal by 60 s.</li>
         <li>In <b>Spines</b>, run ten matched blocks. Try unpaired trials with aging or injury turned up. More contacts amplify excitatory input but also add membrane load.</li>
       </ol>
-      <p>Pathway and preset changes start a fresh experiment. Reset restores the D1 mouse reconstruction. When paused, a stimulus advances a short recording; protein and signaling changes need simulated time to take effect. Export includes the last 10 s available and the current settings. Space pauses or resumes. Zoom centers the selected section.</p>
+      <p>Pathway and preset changes start a fresh experiment. Reset restores the D1 mouse reconstruction. When paused, a stimulus advances a short recording; protein and signaling changes need simulated time to take effect. CSV exports up to 10 s of available samples, with parameter epochs, settings, probe/contact and post-step random state for each row. This is an audit recording, not an executable checkpoint. Space pauses or resumes. Zoom centers the selected section.</p>
       <h3>Calibration and limits</h3>
       <p>Voltage-dependent Na and K conductances generate spikes without a preset waveform. The clamp tests independent 2 s trials with fixed receptor modulation. Firing rate counts upward somatic crossings of &minus;5 mV in the last second. These are reduced conductance models, not measured channel kinetics or reconstructed morphology. See <a href="https://doi.org/10.3389/fncir.2018.00003" target="_blank" rel="noopener">Lindroos et al.</a> and <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3235762/" target="_blank" rel="noopener">Plotkin et al.</a> for the motivation for spatial integration.</p>
       <p><a href="https://doi.org/10.1371/journal.pone.0057054" target="_blank" rel="noopener">Planert et al. (2013), Tables 3&ndash;4</a>: mouse slice means at control and 60 &micro;M bath DA set the endpoints. The D2 step change did not reach p &lt; 0.05. The 25 nM tonic reference, occupancy constants and interpolation are assumptions, not a measured dose response. Another preparation reported medians of 270 and 130 pA (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3235748/" target="_blank" rel="noopener">Gertler et al., 2008</a>).</p>
